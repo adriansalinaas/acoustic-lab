@@ -1,0 +1,2956 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>LUM Acoustic Lab — Laboratorio de análisis acústico</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            lum: {
+              bg: '#060A17',
+              card: '#0D1529',
+              card2: '#111C36',
+              border: '#16203A',
+              teal: '#2DD4BF',
+              violet: '#A78BFA',
+              amber: '#FBBF24',
+              rose: '#FB7185',
+              text: '#E2E8F0',
+              muted: '#94A3B8'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+    }
+    html, body {
+      background-color: #060A17;
+      color: #E2E8F0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overscroll-behavior-y: none;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+    .safe-top {
+      padding-top: max(0.75rem, var(--sat));
+    }
+    .safe-bottom {
+      padding-bottom: max(0.5rem, var(--sab));
+    }
+    .main-scroll {
+      padding-bottom: calc(5.5rem + var(--sab));
+    }
+    /* Custom scientific range sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #16203A;
+      height: 6px;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #2DD4BF;
+      border: 2px solid #060A17;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(45, 212, 191, 0.45);
+    }
+    input[type="range"].violet-slider::-webkit-slider-thumb {
+      background: #A78BFA;
+      box-shadow: 0 0 10px rgba(167, 139, 250, 0.45);
+    }
+    canvas {
+      display: block;
+      touch-action: none;
+    }
+    .pulse-rec {
+      animation: pulseRec 1.4s infinite;
+    }
+    @keyframes pulseRec {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.92); }
+    }
+    /* Hide scrollbars nicely where needed */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen bg-lum-bg text-lum-text selection:bg-lum-teal/30">
+
+  <!-- Toast / Status Notification Banner (Replaces alert/confirm) -->
+  <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- Sticky Header -->
+  <header class="sticky top-0 z-30 bg-lum-bg/90 backdrop-blur-md border-b border-lum-border safe-top px-4 pb-3">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <!-- Minimalist Crescent Moon SVG -->
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-lum-teal/20 to-lum-violet/20 border border-lum-teal/30 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-lum-teal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-semibold tracking-tight text-white truncate">LUM Acoustic Lab</h1>
+          <p class="text-[11px] text-lum-muted truncate">Laboratorio de análisis acústico local</p>
+        </div>
+      </div>
+
+      <!-- Compact Real Sample Rate & Nyquist Status Badge -->
+      <div id="headerStatusBadge" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-lum-card border border-lum-border text-[11px] font-mono shrink-0">
+        <span id="statusDot" class="w-2 h-2 rounded-full bg-lum-muted"></span>
+        <span id="headerRateText" class="text-lum-muted">Sin audio</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="max-w-5xl mx-auto px-3 sm:px-4 pt-4 main-scroll space-y-4">
+
+    <!-- Active Recording Selector Bar (Visible when >= 1 recording exists) -->
+    <div id="sessionBar" class="hidden bg-lum-card border border-lum-border rounded-2xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0 flex-1">
+        <span class="text-[11px] uppercase tracking-wider text-lum-muted font-semibold shrink-0">Sesión activa:</span>
+        <select id="activeRecordingSelect" class="bg-lum-bg border border-lum-border rounded-xl px-2.5 py-1.5 text-xs text-white font-medium flex-1 min-w-[140px] focus:outline-none focus:border-lum-teal"></select>
+      </div>
+      <div id="activeRecordingMeta" class="text-[11px] font-mono text-lum-teal shrink-0"></div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 1: GRABAR (Audio Capture & Import)                -->
+    <!-- ========================================================= -->
+    <section id="sec-grabar" class="tab-section space-y-4">
+      <!-- Recording Control Card -->
+      <div class="bg-lum-card border border-lum-border rounded-2xl p-4 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold text-white">Captura de audio PCM</h2>
+            <p class="text-xs text-lum-muted">Procesamiento 100% local en el navegador. Sin subida a servidores.</p>
+          </div>
+          <div id="wakeLockBadge" class="hidden text-[11px] px-2 py-1 rounded-lg bg-lum-bg border border-lum-border text-lum-muted font-mono">
+            WakeLock: —
+          </div>
+        </div>
+
+        <!-- Live Waveform & Meter Canvas -->
+        <div class="bg-lum-bg border border-lum-border rounded-xl p-2.5 space-y-2">
+          <div class="flex items-center justify-between text-xs font-mono">
+            <div class="flex items-center gap-2">
+              <span id="recIndicator" class="w-2.5 h-2.5 rounded-full bg-lum-muted"></span>
+              <span id="recTimer" class="text-white font-semibold text-sm">00:00.000</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <span id="liveDbText" class="text-lum-teal">-∞ dBFS</span>
+              <span id="clipIndicator" class="hidden px-1.5 py-0.5 rounded bg-lum-rose/20 text-lum-rose text-[10px] font-bold border border-lum-rose/40">CLIP</span>
+            </div>
+          </div>
+          <div class="w-full h-24 rounded-lg overflow-hidden bg-[#040711] border border-lum-border/60">
+            <canvas id="liveWaveCanvas" class="w-full h-full"></canvas>
+          </div>
+          <!-- Level Bar -->
+          <div class="w-full h-2 bg-[#040711] rounded-full overflow-hidden border border-lum-border/60">
+            <div id="levelMeterBar" class="h-full w-0 bg-gradient-to-r from-lum-teal via-lum-violet to-lum-rose transition-all duration-75"></div>
+          </div>
+        </div>
+
+        <!-- Primary Transport Buttons -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <button id="btnRecord" class="flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm bg-lum-teal text-lum-bg hover:brightness-110 active:scale-[0.98] transition">
+            <span class="w-2.5 h-2.5 rounded-full bg-lum-bg"></span>
+            Grabar
+          </button>
+          <button id="btnPause" disabled class="flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm bg-lum-card2 text-white border border-lum-border disabled:opacity-40 hover:border-lum-violet active:scale-[0.98] transition">
+            Pausar
+          </button>
+          <button id="btnStop" disabled class="flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm bg-lum-rose/20 text-lum-rose border border-lum-rose/40 disabled:opacity-40 hover:bg-lum-rose/30 active:scale-[0.98] transition">
+            Detener
+          </button>
+          <button id="btnDownloadWavQuick" disabled class="flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm bg-lum-violet/20 text-lum-violet border border-lum-violet/40 disabled:opacity-40 hover:bg-lum-violet/30 active:scale-[0.98] transition">
+            Descargar WAV
+          </button>
+        </div>
+
+        <!-- Prominent Perception Marker Button -->
+        <div class="pt-1">
+          <button id="btnPerception" disabled class="w-full py-4 px-4 rounded-2xl font-bold text-base bg-gradient-to-r from-lum-violet/25 via-lum-violet/35 to-lum-teal/25 border-2 border-lum-violet/60 text-white shadow-lg shadow-lum-violet/10 disabled:opacity-40 hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-2.5">
+            <svg class="w-5 h-5 text-lum-violet shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+            <span>Percibí una variación</span>
+          </button>
+          <p class="text-[11px] text-lum-muted mt-1.5 text-center">
+            Disponible durante la grabación o reproducción. Registra el instante exacto sin detener la captura.
+          </p>
+        </div>
+
+        <!-- Playback Bar for Active Recording -->
+        <div id="playbackBox" class="hidden bg-lum-bg border border-lum-border rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <button id="btnPlayPause" class="px-3.5 py-2 rounded-xl bg-lum-teal/20 text-lum-teal border border-lum-teal/40 text-xs font-semibold hover:bg-lum-teal/30 active:scale-95 transition">
+              ▶ Reproducir
+            </button>
+            <div class="flex-1 mx-2">
+              <input id="playbackSlider" type="range" min="0" max="100" value="0" step="0.1" class="w-full" />
+            </div>
+            <span id="playbackTimeText" class="text-xs font-mono text-lum-muted shrink-0">0.00s / 0.00s</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Import Local Audio Card -->
+      <div class="bg-lum-card border border-lum-border rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold text-white">Importar archivo de audio local</h3>
+            <p class="text-xs text-lum-muted">Compatible con WAV, M4A, AAC y MP3 decodificables por Safari / navegador.</p>
+          </div>
+          <label class="cursor-pointer px-3.5 py-2.5 rounded-xl bg-lum-card2 border border-lum-teal/40 text-lum-teal text-xs font-semibold hover:bg-lum-teal/15 active:scale-95 transition shrink-0">
+            Seleccionar archivo
+            <input id="fileImportInput" type="file" accept=".wav,.m4a,.aac,.mp3,audio/*" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Hardware & Web Audio API Diagnostics Card -->
+      <div class="bg-lum-card border border-lum-border rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-white">Diagnóstico real de captura (Web Audio API)</h3>
+          <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-lum-bg border border-lum-border text-lum-muted">Verificación</span>
+        </div>
+        <div id="hardwareDiagGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-mono">
+          <div class="bg-lum-bg border border-lum-border rounded-xl p-2.5">
+            <div class="text-[10px] text-lum-muted">Sample Rate real</div>
+            <div id="diagSampleRate" class="text-white font-semibold mt-0.5">—</div>
+          </div>
+          <div class="bg-lum-bg border border-lum-border rounded-xl p-2.5">
+            <div class="text-[10px] text-lum-muted">Límite de Nyquist</div>
+            <div id="diagNyquist" class="text-lum-teal font-semibold mt-0.5">—</div>
+          </div>
+          <div class="bg-lum-bg border border-lum-border rounded-xl p-2.5">
+            <div class="text-[10px] text-lum-muted">Canales / PCM</div>
+            <div id="diagChannels" class="text-white font-semibold mt-0.5">—</div>
+          </div>
+          <div class="bg-lum-bg border border-lum-border rounded-xl p-2.5">
+            <div class="text-[10px] text-lum-muted">echoCancellation</div>
+            <div id="diagEcho" class="text-lum-muted mt-0.5">Solicitado: false</div>
+          </div>
+          <div class="bg-lum-bg border border-lum-border rounded-xl p-2.5">
+            <div class="text-[10px] text-lum-muted">noiseSuppression</div>
+            <div id="diagNoise" class="text-lum-muted mt-0.5">Solicitado: false</div>
+          </div>
+          <div class="bg-lum-bg border border-lum-border rounded-xl p-2.5">
+            <div class="text-[10px] text-lum-muted">autoGainControl</div>
+            <div id="diagAgc" class="text-lum-muted mt-0.5">Solicitado: false</div>
+          </div>
+        </div>
+        <p id="safariLimitationNote" class="text-[11px] text-lum-muted leading-relaxed bg-lum-bg/70 border border-lum-border rounded-xl p-2.5">
+          Nota técnica: El navegador controla el acceso al micrófono. Si Safari/iOS no expone ciertos parámetros en <code class="text-lum-teal">track.getSettings()</code> o aplica procesamiento del sistema, se indicará explícitamente aquí. Esta aplicación no afirma capturar ultrasonidos por encima del límite de Nyquist real.
+        </p>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 2: ESPECTROGRAMA (FFT, STFT & High-Freq Bands)    -->
+    <!-- ========================================================= -->
+    <section id="sec-espectrograma" class="tab-section hidden space-y-4">
+      <div id="specEmptyState" class="bg-lum-card border border-lum-border rounded-2xl p-6 text-center space-y-2">
+        <p class="text-sm font-medium text-white">No hay audio cargado para analizar</p>
+        <p class="text-xs text-lum-muted">Graba una muestra o importa un archivo en la sección <strong>Grabar</strong> para generar el espectrograma STFT.</p>
+      </div>
+
+      <div id="specContent" class="hidden space-y-4">
+        <!-- STFT Controls Card -->
+        <div class="bg-lum-card border border-lum-border rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base font-semibold text-white">Espectrograma STFT interactivo</h2>
+            <span id="hopAdaptedNote" class="hidden text-[11px] font-mono text-lum-amber bg-lum-amber/10 border border-lum-amber/30 px-2 py-0.5 rounded-lg"></span>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+            <div>
+              <label class="block text-[11px] text-lum-muted mb-1">Tamaño FFT</label>
+              <select id="fftSizeSelect" class="w-full bg-lum-bg border border-lum-border rounded-xl px-2.5 py-2 text-white font-mono focus:outline-none focus:border-lum-teal">
+                <option value="1024">1024</option>
+                <option value="2048" selected>2048</option>
+                <option value="4096">4096</option>
+                <option value="8192">8192</option>
+                <option value="16384">16384</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-lum-muted mb-1">Escala frecuencia</label>
+              <select id="freqScaleSelect" class="w-full bg-lum-bg border border-lum-border rounded-xl px-2.5 py-2 text-white focus:outline-none focus:border-lum-teal">
+                <option value="linear" selected>Lineal (Hz/kHz)</option>
+                <option value="log">Logarítmica</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-lum-muted mb-1">Rango mín dB: <span id="minDbVal" class="font-mono text-lum-teal">-100</span></label>
+              <input id="minDbSlider" type="range" min="-130" max="-50" value="-100" step="5" class="w-full mt-1.5" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-lum-muted mb-1">Rango máx dB: <span id="maxDbVal" class="font-mono text-lum-teal">-10</span></label>
+              <input id="maxDbSlider" type="range" min="-45" max="0" value="-10" step="5" class="w-full mt-1.5" />
+            </div>
+          </div>
+
+          <!-- Overlays Toggles -->
+          <div class="flex flex-wrap items-center gap-3 pt-1 text-xs">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="toggleMarkersOverlay" type="checkbox" checked class="accent-violet-400 w-4 h-4 rounded" />
+              <span class="text-lum-text">Marcadores de percepción</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="toggleEventsOverlay" type="checkbox" checked class="accent-teal-400 w-4 h-4 rounded" />
+              <span class="text-lum-text">Eventos detectados</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Interactive Spectrogram Canvas Card -->
+        <div class="bg-lum-card border border-lum-border rounded-2xl p-3 sm:p-4 space-y-3">
+          <!-- Crosshair Readout -->
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-lum-bg border border-lum-border rounded-xl px-3 py-2 text-xs font-mono">
+            <div class="flex flex-wrap items-center gap-3">
+              <span>T: <strong id="cursorTime" class="text-white">—</strong></span>
+              <span>F: <strong id="cursorFreq" class="text-lum-teal">—</strong></span>
+              <span>Nivel: <strong id="cursorDb" class="text-lum-violet">—</strong></span>
+            </div>
+            <span class="text-[10px] text-lum-muted">Toca o arrastra sobre la gráfica</span>
+          </div>
+
+          <!-- Canvas Wrapper -->
+          <div class="relative w-full h-[300px] sm:h-[360px] rounded-xl overflow-hidden bg-[#040711] border border-lum-border">
+            <canvas id="spectrogramCanvas" class="w-full h-full"></canvas>
+          </div>
+
+          <!-- Zoom & Pan Controls (Touch-friendly) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-xs">
+            <div class="bg-lum-bg border border-lum-border rounded-xl p-2.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-lum-muted font-medium">Zoom Horizontal (Tiempo)</span>
+                <span id="zoomTimeLabel" class="font-mono text-lum-teal">1.0x</span>
+              </div>
+              <input id="zoomTimeSlider" type="range" min="1" max="10" step="0.5" value="1" class="w-full" />
+              <div class="flex items-center justify-between text-[11px] text-lum-muted">
+                <span>Desplazamiento T</span>
+                <span id="panTimeLabel" class="font-mono">0%</span>
+              </div>
+              <input id="panTimeSlider" type="range" min="0" max="100" step="1" value="0" class="w-full" />
+            </div>
+
+            <div class="bg-lum-bg border border-lum-border rounded-xl p-2.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-lum-muted font-medium">Zoom Vertical (Frecuencia)</span>
+                <span id="zoomFreqLabel" class="font-mono text-lum-violet">1.0x</span>
+              </div>
+              <input id="zoomFreqSlider" type="range" min="1" max="8" step="0.5" value="1" class="w-full violet-slider" />
+              <div class="flex items-center justify-between text-[11px] text-lum-muted">
+                <span>Desplazamiento F</span>
+                <span id="panFreqLabel" class="font-mono">0%</span>
+              </div>
+              <input id="panFreqSlider" type="range" min="0" max="100" step="1" value="0" class="w-full violet-slider" />
+            </div>
+          </div>
+
+          <!-- Interval Selection & Spectral Peaks Inspector -->
+          <div class="bg-lum-bg border border-lum-border rounded-xl p-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xs font-semibold text-white">Selección de intervalo e inspección de picos</h3>
+              <button id="btnResetInterval" class="text-[11px] text-lum-teal hover:underline">Todo el audio</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs font-mono">
+              <div>
+                <label class="block text-[10px] text-lum-muted mb-1">Inicio (s)</label>
+                <input id="intervalStartInput" type="number" step="0.05" min="0" value="0" class="w-full bg-lum-card border border-lum-border rounded-lg px-2 py-1.5 text-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-lum-muted mb-1">Fin (s)</label>
+                <input id="intervalEndInput" type="number" step="0.05" min="0" value="0" class="w-full bg-lum-card border border-lum-border rounded-lg px-2 py-1.5 text-white" />
+              </div>
+            </div>
+            <!-- Top Spectral Peaks Table -->
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-[11px] font-mono">
+                <thead class="text-lum-muted border-b border-lum-border">
+                  <tr>
+                    <th class="py-1.5 pr-2">#</th>
+                    <th class="py-1.5 pr-2">Frecuencia</th>
+                    <th class="py-1.5 pr-2">Nivel (dB)</th>
+                    <th class="py-1.5 pr-2">SNR local</th>
+                    <th class="py-1.5">Banda</th>
+                  </tr>
+                </thead>
+                <tbody id="spectralPeaksBody" class="divide-y divide-lum-border/50"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- High-Frequency Band Analysis Card -->
+        <div class="bg-lum-card border border-lum-border rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-semibold text-white">Análisis por bandas y altas frecuencias</h3>
+              <p class="text-xs text-lum-muted">Energía relativa, piso de ruido estimado (mediana) y evolución temporal.</p>
+            </div>
+            <span id="bandNyquistBadge" class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-lum-bg border border-lum-border text-lum-teal"></span>
+          </div>
+
+          <!-- Scientific Classification Legend -->
+          <div class="flex flex-wrap gap-1.5 text-[10px]">
+            <span class="px-2 py-1 rounded-md bg-lum-teal/15 text-lum-teal border border-lum-teal/30">Energía sobre ruido de fondo</span>
+            <span class="px-2 py-1 rounded-md bg-slate-700/40 text-slate-300 border border-slate-600/40">Ruido de fondo estimado</span>
+            <span class="px-2 py-1 rounded-md bg-lum-rose/15 text-lum-rose border border-lum-rose/30">Posible artefacto de grabación</span>
+            <span class="px-2 py-1 rounded-md bg-lum-violet/15 text-lum-violet border border-lum-violet/30">Señal de procedencia no determinada</span>
+          </div>
+
+          <!-- 6 Band Cards Grid -->
+          <div id="bandsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 3: EVENTOS (Algorithmic Event Detection)          -->
+    <!-- ========================================================= -->
+    <section id="sec-eventos" class="tab-section hidden space-y-4">
+      <div id="eventsEmptyState" class="bg-lum-card border border-lum-border rounded-2xl p-6 text-center space-y-2">
+        <p class="text-sm font-medium text-white">Sin datos para detección de eventos</p>
+        <p class="text-xs text-lum-muted">Graba o importa un audio para calcular el piso de ruido y detectar anomalías espectrales.</p>
+      </div>
+
+      <div id="eventsContent" class="hidden space-y-4">
+        <!-- Thresholds & Re-analyze Controls -->
+        <div class="bg-lum-card border border-lum-border rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-semibold text-white">Detección algorítmica de eventos</h2>
+              <p class="text-xs text-lum-muted">Parámetros medidos respecto al piso de ruido por banda. Sin inferencia de fuentes físicas.</p>
+            </div>
+            <button id="btnReanalyzeEvents" class="px-3.5 py-2 rounded-xl bg-lum-teal text-lum-bg font-semibold text-xs hover:brightness-110 active:scale-95 transition">
+              Re-analizar eventos
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="bg-lum-bg border border-lum-border rounded-xl p-2.5">
+              <div class="flex justify-between mb-1">
+                <span class="text-lum-muted">Umbral SNR</span>
+                <span id="snrThreshVal" class="font-mono text-lum-teal">12 dB</span>
+              </div>
+              <input id="snrThreshSlider" type="range" min="4" max="30" step="1" value="12" class="w-full" />
+            </div>
+            <div class="bg-lum-bg border border-lum-border rounded-xl p-2.5">
+              <div class="flex justify-between mb-1">
+                <span class="text-lum-muted">Umbral silencio</span>
+                <span id="silenceThreshVal" class="font-mono text-lum-violet">-55 dBFS</span>
+              </div>
+              <input id="silenceThreshSlider" type="range" min="-85" max="-25" step="1" value="-55" class="w-full violet-slider" />
+            </div>
+            <div class="bg-lum-bg border border-lum-border rounded-xl p-2.5">
+              <div class="flex justify-between mb-1">
+                <span class="text-lum-muted">Duración mín.</span>
+                <span id="minDurVal" class="font-mono text-white">80 ms</span>
+              </div>
+              <input id="minDurSlider" type="range" min="20" max="500" step="10" value="80" class="w-full" />
+            </div>
+          </div>
+
+          <!-- Filter Pills -->
+          <div id="eventFilterPills" class="flex flex-wrap gap-1.5 pt-1 text-[11px]"></div>
+        </div>
+
+        <!-- Detected Events List -->
+        <div class="bg-lum-card border border-lum-border rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-white">Eventos medidos (<span id="eventsCount">0</span>)</h3>
+            <span class="text-[11px] text-lum-muted">Toca un evento para verlo en el espectrograma</span>
+          </div>
+          <div id="eventsListContainer" class="space-y-2 max-h-[380px] overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- Perception Markers vs Measurable Delta Table -->
+        <div class="bg-lum-card border border-lum-border rounded-2xl p-4 space-y-3">
+          <div>
+            <h3 class="text-sm font-semibold text-white">Marcadores de percepción vs. variación espectral (±1.0 s)</h3>
+            <p class="text-[11px] text-lum-muted mt-0.5">
+              Un marcador registra una observación subjetiva; no constituye por sí mismo evidencia de una señal acústica externa.
+            </p>
+          </div>
+          <div id="perceptionEventsTable" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 4: COMPARAR (Recording Comparison A vs B)         -->
+    <!-- ========================================================= -->
+    <section id="sec-comparar" class="tab-section hidden space-y-4">
+      <div class="bg-lum-card border border-lum-border rounded-2xl p-4 space-y-3">
+        <div>
+          <h2 class="text-base font-semibold text-white">Comparación de grabaciones (A vs B)</h2>
+          <p class="text-xs text-lum-muted">Contrasta espectros promedio, diferencia espectral (B − A) y energía por bandas.</p>
+        </div>
+
+        <!-- Context Selector -->
+        <div class="text-xs">
+          <label class="block text-[11px] text-lum-muted mb-1">Contexto de comparación</label>
+          <select id="compareContextSelect" class="w-full bg-lum-bg border border-lum-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-lum-teal">
+            <option value="Ambiente A vs Ambiente B">Ambiente A frente a Ambiente B</option>
+            <option value="Dispositivo encendido vs apagado">Dispositivo encendido frente a apagado</option>
+            <option value="Dos ubicaciones distintas">Dos ubicaciones distintas</option>
+            <option value="Intervalos con vs sin percepciones">Intervalos con vs sin percepciones reportadas</option>
+          </select>
+        </div>
+
+        <!-- Slot A & Slot B Selectors + Direct Import -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div class="bg-lum-bg border border-lum-teal/40 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-lum-teal">Grabación A</span>
+              <label class="cursor-pointer text-[11px] text-lum-teal underline">
+                Importar a A
+                <input id="importSlotA" type="file" accept=".wav,.m4a,.aac,.mp3,audio/*" class="hidden" />
+              </label>
+            </div>
+            <select id="selectSlotA" class="w-full bg-lum-card border border-lum-border rounded-lg px-2.5 py-2 text-white"></select>
+          </div>
+
+          <div class="bg-lum-bg border border-lum-violet/40 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-lum-violet">Grabación B</span>
+              <label class="cursor-pointer text-[11px] text-lum-violet underline">
+                Importar a B
+                <input id="importSlotB" type="file" accept=".wav,.m4a,.aac,.mp3,audio/*" class="hidden" />
+              </label>
+            </div>
+            <select id="selectSlotB" class="w-full bg-lum-card border border-lum-border rounded-lg px-2.5 py-2 text-white"></select>
+          </div>
+        </div>
+
+        <!-- Alignment Controls -->
+        <div class="bg-lum-bg border border-lum-border rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="flex-1 min-w-[180px]">
+            <div class="flex justify-between mb-1">
+              <span class="text-lum-muted">Desfase temporal B (ms)</span>
+              <span id="compareOffsetVal" class="font-mono text-white">0 ms</span>
+            </div>
+            <input id="compareOffsetSlider" type="range" min="-2000" max="2000" step="10" value="0" class="w-full" />
+          </div>
+          <button id="btnAutoAlign" class="px-3.5 py-2 rounded-xl bg-lum-card2 border border-lum-teal/40 text-lum-teal font-semibold hover:bg-lum-teal/15 active:scale-95 transition">
+            Alinear automáticamente
+          </button>
+        </div>
+      </div>
+
+      <div id="compareEmptyState" class="bg-lum-card border border-lum-border rounded-2xl p-6 text-center text-xs text-lum-muted">
+        Selecciona o importa dos grabaciones (A y B) para visualizar la comparación espectral.
+      </div>
+
+      <div id="compareResults" class="hidden space-y-4">
+        <!-- Overlaid Spectrum & Difference Spectrum -->
+        <div class="bg-lum-card border border-lum-border rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-white">Espectro promedio (A vs B) y Diferencia (B − A)</h3>
+            <div class="flex items-center gap-3 text-[11px] font-mono">
+              <span class="text-lum-teal">■ A</span>
+              <span class="text-lum-violet">■ B</span>
+              <span class="text-lum-amber">■ B − A</span>
+            </div>
+          </div>
+          <div class="w-full h-56 rounded-xl overflow-hidden bg-[#040711] border border-lum-border">
+            <canvas id="compareSpectrumCanvas" class="w-full h-full"></canvas>
+          </div>
+        </div>
+
+        <!-- Stacked Comparative Spectrograms -->
+        <div class="bg-lum-card border border-lum-border rounded-2xl p-4 space-y-3">
+          <h3 class="text-sm font-semibold text-white">Espectrogramas comparativos alineados</h3>
+          <div class="space-y-2">
+            <div class="text-[11px] font-mono text-lum-teal">Grabación A</div>
+            <div class="w-full h-36 rounded-xl overflow-hidden bg-[#040711] border border-lum-border">
+              <canvas id="compareSpecACanvas" class="w-full h-full"></canvas>
+            </div>
+            <div class="text-[11px] font-mono text-lum-violet pt-1">Grabación B (desfase aplicado)</div>
+            <div class="w-full h-36 rounded-xl overflow-hidden bg-[#040711] border border-lum-border">
+              <canvas id="compareSpecBCanvas" class="w-full h-full"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Per-Band Comparison Table -->
+        <div class="bg-lum-card border border-lum-border rounded-2xl p-4 space-y-2">
+          <h3 class="text-sm font-semibold text-white">Comparación de energía por banda</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs font-mono">
+              <thead class="text-lum-muted border-b border-lum-border">
+                <tr>
+                  <th class="py-2 pr-2">Banda</th>
+                  <th class="py-2 pr-2 text-lum-teal">A (dB)</th>
+                  <th class="py-2 pr-2 text-lum-violet">B (dB)</th>
+                  <th class="py-2 pr-2">Delta (B−A)</th>
+                  <th class="py-2">Estado Nyquist</th>
+                </tr>
+              </thead>
+              <tbody id="compareBandTableBody" class="divide-y divide-lum-border/50"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 5: EXPORTAR (Scientific Export)                   -->
+    <!-- ========================================================= -->
+    <section id="sec-exportar" class="tab-section hidden space-y-4">
+      <div class="bg-lum-card border border-lum-border rounded-2xl p-4 space-y-4">
+        <div>
+          <h2 class="text-base font-semibold text-white">Exportación científica</h2>
+          <p class="text-xs text-lum-muted">Descarga los datos sin procesar y los resultados calculados conservando marcas temporales, sample rate real y parámetros de análisis.</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button id="expWavBtn" class="flex items-center justify-between p-3.5 rounded-xl bg-lum-bg border border-lum-border hover:border-lum-teal active:scale-[0.99] transition text-left">
+            <div>
+              <div class="text-sm font-semibold text-white">WAV original (PCM 16-bit)</div>
+              <div class="text-[11px] text-lum-muted">Audio sin compresión adicional</div>
+            </div>
+            <span class="text-xs font-mono text-lum-teal px-2 py-1 rounded bg-lum-teal/10">.WAV</span>
+          </button>
+
+          <button id="expEventsCsvBtn" class="flex items-center justify-between p-3.5 rounded-xl bg-lum-bg border border-lum-border hover:border-lum-teal active:scale-[0.99] transition text-left">
+            <div>
+              <div class="text-sm font-semibold text-white">CSV de picos y eventos</div>
+              <div class="text-[11px] text-lum-muted">Tiempos, frecuencias, dB y SNR</div>
+            </div>
+            <span class="text-xs font-mono text-lum-teal px-2 py-1 rounded bg-lum-teal/10">.CSV</span>
+          </button>
+
+          <button id="expMarkersCsvBtn" class="flex items-center justify-between p-3.5 rounded-xl bg-lum-bg border border-lum-border hover:border-lum-violet active:scale-[0.99] transition text-left">
+            <div>
+              <div class="text-sm font-semibold text-white">CSV de marcadores temporales</div>
+              <div class="text-[11px] text-lum-muted">Observaciones subjetivas y notas</div>
+            </div>
+            <span class="text-xs font-mono text-lum-violet px-2 py-1 rounded bg-lum-violet/10">.CSV</span>
+          </button>
+
+          <button id="expPngBtn" class="flex items-center justify-between p-3.5 rounded-xl bg-lum-bg border border-lum-border hover:border-lum-violet active:scale-[0.99] transition text-left">
+            <div>
+              <div class="text-sm font-semibold text-white">PNG del espectrograma</div>
+              <div class="text-[11px] text-lum-muted">Alta resolución con ejes y metadatos</div>
+            </div>
+            <span class="text-xs font-mono text-lum-violet px-2 py-1 rounded bg-lum-violet/10">.PNG</span>
+          </button>
+
+          <button id="expJsonBtn" class="sm:col-span-2 flex items-center justify-between p-3.5 rounded-xl bg-lum-bg border border-lum-border hover:border-lum-teal active:scale-[0.99] transition text-left">
+            <div>
+              <div class="text-sm font-semibold text-white">JSON completo de sesión y análisis</div>
+              <div class="text-[11px] text-lum-muted">Metadatos de captura, Nyquist, FFT, bandas, eventos y marcadores</div>
+            </div>
+            <span class="text-xs font-mono text-lum-amber px-2 py-1 rounded bg-lum-amber/10">.JSON</span>
+          </button>
+        </div>
+
+        <!-- Metadata Summary Preview -->
+        <div class="bg-lum-bg border border-lum-border rounded-xl p-3 space-y-2">
+          <div class="text-xs font-semibold text-white">Resumen de metadatos a exportar</div>
+          <pre id="exportMetadataPreview" class="text-[11px] font-mono text-lum-muted overflow-x-auto whitespace-pre-wrap leading-relaxed">Sin sesión activa.</pre>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Non-blocking Perception Marker Drawer (Modal Bottom Sheet) -->
+  <div id="perceptionDrawer" class="fixed inset-x-0 bottom-0 z-40 translate-y-full transition-transform duration-200 ease-out pointer-events-none">
+    <div class="max-w-lg mx-auto bg-lum-card border-t-2 border-x border-lum-violet/60 rounded-t-3xl p-4 safe-bottom shadow-2xl pointer-events-auto space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold text-white">Registrar marcador de percepción</h3>
+          <p class="text-xs font-mono text-lum-violet">Tiempo capturado: <span id="markerTimestampLabel">0.000 s</span></p>
+        </div>
+        <button id="btnCloseDrawer" class="p-2 rounded-xl bg-lum-bg text-lum-muted hover:text-white text-xs">Cerrar</button>
+      </div>
+
+      <div class="space-y-2.5 text-xs">
+        <div>
+          <label class="block text-[11px] text-lum-muted mb-1">Tipo de percepción</label>
+          <div id="perceptionTypeBtns" class="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+            <button data-type="Pitido" class="ptype-btn py-2 px-2 rounded-xl bg-lum-violet/25 border border-lum-violet text-white font-medium">Pitido</button>
+            <button data-type="Oscilación" class="ptype-btn py-2 px-2 rounded-xl bg-lum-bg border border-lum-border text-lum-muted">Oscilación</button>
+            <button data-type="Pulso" class="ptype-btn py-2 px-2 rounded-xl bg-lum-bg border border-lum-border text-lum-muted">Pulso</button>
+            <button data-type="Zumbido" class="ptype-btn py-2 px-2 rounded-xl bg-lum-bg border border-lum-border text-lum-muted">Zumbido</button>
+            <button data-type="Otro" class="ptype-btn py-2 px-2 rounded-xl bg-lum-bg border border-lum-border text-lum-muted">Otro</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] text-lum-muted mb-1">Intensidad subjetiva opcional (1–5): <span id="subjIntVal" class="font-mono text-lum-teal">No especificada</span></label>
+          <input id="subjIntSlider" type="range" min="0" max="5" step="1" value="0" class="w-full violet-slider" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] text-lum-muted mb-1">Notas personales</label>
+          <input id="markerNotesInput" type="text" placeholder="Ej. Cambio leve al acercarme a la ventana..." class="w-full bg-lum-bg border border-lum-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-lum-violet" />
+        </div>
+
+        <p class="text-[10px] text-lum-muted bg-lum-bg/80 border border-lum-border rounded-lg p-2">
+          Un marcador registra una observación subjetiva; no constituye por sí mismo evidencia de una señal acústica externa.
+        </p>
+
+        <button id="btnSaveMarker" class="w-full py-3 rounded-xl bg-lum-violet text-lum-bg font-bold text-sm hover:brightness-110 active:scale-[0.98] transition">
+          Guardar marcador
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Navigation Bar (iPhone Touch Optimized) -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-lum-bg/95 backdrop-blur-md border-t border-lum-border safe-bottom">
+    <div class="max-w-5xl mx-auto grid grid-cols-5">
+      <button data-tab="grabar" class="nav-btn flex flex-col items-center justify-center py-2.5 px-1 text-lum-teal">
+        <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+        <span class="text-[10px] font-medium">Grabar</span>
+      </button>
+      <button data-tab="espectrograma" class="nav-btn flex flex-col items-center justify-center py-2.5 px-1 text-lum-muted">
+        <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+        <span class="text-[10px] font-medium">Espectrograma</span>
+      </button>
+      <button data-tab="eventos" class="nav-btn flex flex-col items-center justify-center py-2.5 px-1 text-lum-muted">
+        <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+        <span class="text-[10px] font-medium">Eventos</span>
+      </button>
+      <button data-tab="comparar" class="nav-btn flex flex-col items-center justify-center py-2.5 px-1 text-lum-muted">
+        <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="18" rx="1"></rect><rect x="14" y="3" width="7" height="18" rx="1"></rect></svg>
+        <span class="text-[10px] font-medium">Comparar</span>
+      </button>
+      <button data-tab="exportar" class="nav-btn flex flex-col items-center justify-center py-2.5 px-1 text-lum-muted">
+        <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+        <span class="text-[10px] font-medium">Exportar</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // =========================================================================
+    // 1. GLOBAL STATE & CONSTANTS
+    // =========================================================================
+    const BANDS_DEF = [
+      { id: '0-4',   label: '0–4 kHz',   low: 0,     high: 4000 },
+      { id: '4-8',   label: '4–8 kHz',   low: 4000,  high: 8000 },
+      { id: '8-12',  label: '8–12 kHz',  low: 8000,  high: 12000 },
+      { id: '12-16', label: '12–16 kHz', low: 12000, high: 16000 },
+      { id: '16-20', label: '16–20 kHz', low: 16000, high: 20000 },
+      { id: '20-24', label: '20–24 kHz', low: 20000, high: 24000 }
+    ];
+
+    const state = {
+      activeTab: 'grabar',
+      audioCtx: null,
+      // Live recording state
+      isRecording: false,
+      isPaused: false,
+      mediaStream: null,
+      sourceNode: null,
+      processorNode: null,
+      zeroGainNode: null,
+      pcmChunks: [],
+      recordedSamples: 0,
+      liveSampleRate: 0,
+      liveTrackSettings: null,
+      liveClippingDetected: false,
+      liveMarkers: [],
+      wakeLock: null,
+      // Playback state
+      isPlaying: false,
+      playSource: null,
+      playStartTimeCtx: 0,
+      playOffsetSec: 0,
+      playRafId: null,
+      // Session storage (in-memory)
+      recordings: [], // { id, name, createdAt, sampleRate, nyquist, pcm: Float32Array, duration, trackSettings, clipping, markers: [], stft, bands, events }
+      activeRecId: null,
+      // Spectrogram view params
+      fftSize: 2048,
+      freqScale: 'linear',
+      minDb: -100,
+      maxDb: -10,
+      zoomTime: 1,
+      panTime: 0,
+      zoomFreq: 1,
+      panFreq: 0,
+      showMarkers: true,
+      showEvents: true,
+      intervalStart: 0,
+      intervalEnd: 0,
+      cursor: null, // { t, f, db }
+      // Event detection params
+      snrThreshold: 12,
+      silenceThreshold: -55,
+      minDurationMs: 80,
+      activeEventFilter: 'Todos',
+      // Comparison params
+      compareAId: null,
+      compareBId: null,
+      compareOffsetMs: 0,
+      // Pending perception marker
+      pendingMarkerTime: 0,
+      pendingMarkerType: 'Pitido'
+    };
+
+    // =========================================================================
+    // 2. DOM UTILITIES & TOAST NOTIFICATIONS
+    // =========================================================================
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg, type = 'info') {
+      const container = $('toastContainer');
+      const el = document.createElement('div');
+      const styles = {
+        info: 'bg-lum-card border-lum-teal/50 text-white',
+        warn: 'bg-lum-card border-lum-amber/50 text-lum-amber',
+        error: 'bg-lum-card border-lum-rose/60 text-lum-rose'
+      };
+      el.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all ${styles[type] || styles.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3600);
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, sec);
+      const mins = Math.floor(s / 60);
+      const rem = s - mins * 60;
+      const whole = Math.floor(rem);
+      const ms = Math.floor((rem - whole) * 1000);
+      return `${String(mins).padStart(2, '0')}:${String(whole).padStart(2, '0')}.${String(ms).padStart(3, '0')}`;
+    }
+
+    function formatFreq(hz) {
+      return hz >= 1000 ? `${(hz / 1000).toFixed(2)} kHz` : `${Math.round(hz)} Hz`;
+    }
+
+    function getActiveRec() {
+      return state.recordings.find(r => r.id === state.activeRecId) || null;
+    }
+
+    function ensureAudioContext() {
+      if (!state.audioCtx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) {
+          throw new Error('Web Audio API no está disponible en este navegador.');
+        }
+        state.audioCtx = new AudioCtx();
+      }
+      if (state.audioCtx.state === 'suspended') {
+        state.audioCtx.resume();
+      }
+      return state.audioCtx;
+    }
+
+    function setupHiDPICanvas(canvas) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(1, Math.floor(rect.width));
+      const h = Math.max(1, Math.floor(rect.height));
+      if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h, dpr };
+    }
+
+    // =========================================================================
+    // 3. RADIX-2 COOLEY-TUKEY FFT & STFT ENGINE (100% REAL DSP)
+    // =========================================================================
+    const hannCache = new Map();
+    function getHannWindow(N) {
+      if (hannCache.has(N)) return hannCache.get(N);
+      const w = new Float32Array(N);
+      const factor = (2 * Math.PI) / (N - 1);
+      for (let i = 0; i < N; i++) {
+        w[i] = 0.5 * (1 - Math.cos(factor * i));
+      }
+      hannCache.set(N, w);
+      return w;
+    }
+
+    // In-place iterative Radix-2 Cooley-Tukey FFT
+    function fftRadix2(re, im) {
+      const n = re.length;
+      // Bit-reversal permutation
+      let j = 0;
+      for (let i = 1; i < n; i++) {
+        let bit = n >> 1;
+        while (j & bit) {
+          j ^= bit;
+          bit >>= 1;
+        }
+        j ^= bit;
+        if (i < j) {
+          const tr = re[i]; re[i] = re[j]; re[j] = tr;
+          const ti = im[i]; im[i] = im[j]; im[j] = ti;
+        }
+      }
+      // Cooley-Tukey butterflies
+      for (let len = 2; len <= n; len <<= 1) {
+        const ang = -2 * Math.PI / len;
+        const wlenRe = Math.cos(ang);
+        const wlenIm = Math.sin(ang);
+        const half = len >> 1;
+        for (let i = 0; i < n; i += len) {
+          let wRe = 1.0, wIm = 0.0;
+          for (let k = 0; k < half; k++) {
+            const uRe = re[i + k];
+            const uIm = im[i + k];
+            const vRe = re[i + k + half] * wRe - im[i + k + half] * wIm;
+            const vIm = re[i + k + half] * wIm + im[i + k + half] * wRe;
+            re[i + k] = uRe + vRe;
+            im[i + k] = uIm + vIm;
+            re[i + k + half] = uRe - vRe;
+            im[i + k + half] = uIm - vIm;
+            const nextWRe = wRe * wlenRe - wIm * wlenIm;
+            wIm = wRe * wlenIm + wIm * wlenRe;
+            wRe = nextWRe;
+          }
+        }
+      }
+    }
+
+    function computeSTFT(pcm, sampleRate, fftSize) {
+      const numBins = (fftSize >> 1) + 1;
+      const nyquist = sampleRate / 2;
+      const maxFrames = 750; // Memory-safe cap for iPhone Safari
+      let hopSize = Math.max(256, fftSize >> 2);
+      let hopAdapted = false;
+
+      if (pcm.length <= fftSize) {
+        // Zero-pad single frame
+        const re = new Float32Array(fftSize);
+        const im = new Float32Array(fftSize);
+        const win = getHannWindow(fftSize);
+        let sumSq = 0;
+        for (let i = 0; i < pcm.length; i++) {
+          re[i] = pcm[i] * win[i];
+          sumSq += pcm[i] * pcm[i];
+        }
+        fftRadix2(re, im);
+        const frameDb = new Float32Array(numBins);
+        const norm = fftSize * 0.5;
+        for (let b = 0; b < numBins; b++) {
+          const mag = Math.hypot(re[b], im[b]) / norm;
+          frameDb[b] = 20 * Math.log10(mag + 1e-12);
+        }
+        const rmsDb = 20 * Math.log10(Math.sqrt(sumSq / Math.max(1, pcm.length)) + 1e-12);
+        return {
+          fftSize, hopSize, hopAdapted: false, numBins, numFrames: 1,
+          sampleRate, nyquist,
+          times: new Float32Array([0]),
+          rmsDb: new Float32Array([rmsDb]),
+          data: [frameDb],
+          avgSpectrum: new Float32Array(frameDb)
+        };
+      }
+
+      let estFrames = Math.floor((pcm.length - fftSize) / hopSize) + 1;
+      if (estFrames > maxFrames) {
+        hopSize = Math.ceil((pcm.length - fftSize) / maxFrames);
+        estFrames = Math.floor((pcm.length - fftSize) / hopSize) + 1;
+        hopAdapted = true;
+      }
+
+      const win = getHannWindow(fftSize);
+      const re = new Float32Array(fftSize);
+      const im = new Float32Array(fftSize);
+      const norm = fftSize * 0.25; // Hann window coherent gain compensation (~0.5 * N/2)
+
+      const data = new Array(estFrames);
+      const times = new Float32Array(estFrames);
+      const rmsDb = new Float32Array(estFrames);
+      const avgPower = new Float64Array(numBins);
+
+      for (let f = 0; f < estFrames; f++) {
+        const offset = f * hopSize;
+        times[f] = (offset + fftSize * 0.5) / sampleRate;
+        let sumSq = 0;
+        for (let i = 0; i < fftSize; i++) {
+          const s = pcm[offset + i] || 0;
+          sumSq += s * s;
+          re[i] = s * win[i];
+          im[i] = 0;
+        }
+        rmsDb[f] = 20 * Math.log10(Math.sqrt(sumSq / fftSize) + 1e-12);
+        fftRadix2(re, im);
+        const frameDb = new Float32Array(numBins);
+        for (let b = 0; b < numBins; b++) {
+          const mag = Math.hypot(re[b], im[b]) / norm;
+          const db = 20 * Math.log10(mag + 1e-12);
+          frameDb[b] = db;
+          avgPower[b] += mag * mag;
+        }
+        data[f] = frameDb;
+      }
+
+      const avgSpectrum = new Float32Array(numBins);
+      for (let b = 0; b < numBins; b++) {
+        avgSpectrum[b] = 10 * Math.log10((avgPower[b] / estFrames) + 1e-24);
+      }
+
+      return {
+        fftSize, hopSize, hopAdapted, numBins, numFrames: estFrames,
+        sampleRate, nyquist, times, rmsDb, data, avgSpectrum
+      };
+    }
+
+    function median(arr) {
+      if (!arr || arr.length === 0) return -120;
+      const sorted = Float32Array.from(arr).sort();
+      const mid = sorted.length >> 1;
+      return sorted.length % 2 ? sorted[mid] : 0.5 * (sorted[mid - 1] + sorted[mid]);
+    }
+
+    // =========================================================================
+    // 4. HIGH-FREQUENCY BAND ANALYSIS
+    // =========================================================================
+    function analyzeBands(stft, hasClipping) {
+      const { sampleRate, nyquist, fftSize, numBins, numFrames, data } = stft;
+      const binHz = sampleRate / fftSize;
+
+      return BANDS_DEF.map(band => {
+        if (band.low >= nyquist) {
+          return {
+            ...band,
+            available: false,
+            partial: false,
+            effectiveHigh: nyquist,
+            statusLabel: 'No disponible (límite de Nyquist)',
+            meanDb: null, medianDb: null, peakDb: null, stdDb: null,
+            series: [], classification: 'No disponible'
+          };
+        }
+        const effectiveHigh = Math.min(band.high, nyquist);
+        const partial = band.high > nyquist;
+        const bStart = Math.max(1, Math.floor(band.low / binHz));
+        const bEnd = Math.min(numBins - 1, Math.floor(effectiveHigh / binHz));
+
+        const series = new Float32Array(numFrames);
+        let sum = 0;
+        let peak = -Infinity;
+
+        for (let f = 0; f < numFrames; f++) {
+          const frame = data[f];
+          let linSum = 0;
+          let count = 0;
+          for (let b = bStart; b <= bEnd; b++) {
+            const p = Math.pow(10, frame[b] / 10);
+            linSum += p;
+            count++;
+          }
+          const bandDb = count > 0 ? 10 * Math.log10((linSum / count) + 1e-24) : -120;
+          series[f] = bandDb;
+          sum += bandDb;
+          if (bandDb > peak) peak = bandDb;
+        }
+
+        const meanDb = sum / Math.max(1, numFrames);
+        const medianDb = median(series);
+        let varSum = 0;
+        for (let f = 0; f < numFrames; f++) {
+          const d = series[f] - meanDb;
+          varSum += d * d;
+        }
+        const stdDb = Math.sqrt(varSum / Math.max(1, numFrames));
+        const snrPeak = peak - medianDb;
+
+        // Scientific neutral classification
+        let classification = 'Ruido de fondo estimado';
+        let classType = 'noise';
+        if (hasClipping && snrPeak > 15) {
+          classification = 'Posible artefacto de grabación';
+          classType = 'artifact';
+        } else if (snrPeak >= 12 && stdDb >= 3.0) {
+          classification = 'Energía sobre ruido de fondo';
+          classType = 'energy';
+        } else if (snrPeak >= 8) {
+          classification = 'Señal de procedencia no determinada';
+          classType = 'undetermined';
+        }
+
+        return {
+          ...band,
+          available: true,
+          partial,
+          effectiveHigh,
+          statusLabel: partial ? `Parcial hasta ${(nyquist / 1000).toFixed(2)} kHz` : 'Disponible',
+          meanDb, medianDb, peakDb: peak, stdDb, snrPeak,
+          series, classification, classType
+        };
+      });
+    }
+
+    // =========================================================================
+    // 5. ALGORITHMIC EVENT DETECTION ENGINE
+    // =========================================================================
+    function detectEvents(rec) {
+      const { stft, bands } = rec;
+      const { numFrames, numBins, sampleRate, fftSize, times, rmsDb, data } = stft;
+      const binHz = sampleRate / fftSize;
+      const snrThr = state.snrThreshold;
+      const silThr = state.silenceThreshold;
+      const minDurSec = state.minDurationMs / 1000;
+      const frameDt = numFrames > 1 ? (times[1] - times[0]) : 0.05;
+      const events = [];
+
+      const getBandName = (hz) => {
+        const b = BANDS_DEF.find(x => hz >= x.low && hz < x.high);
+        return b ? b.label : `${(hz / 1000).toFixed(1)} kHz`;
+      };
+
+      // Global RMS noise floor
+      const rmsFloor = median(rmsDb);
+
+      // 1. Intervalos de silencio
+      let silStart = -1;
+      for (let f = 0; f < numFrames; f++) {
+        if (rmsDb[f] < silThr) {
+          if (silStart < 0) silStart = f;
+        } else if (silStart >= 0) {
+          const dur = (f - silStart) * frameDt;
+          if (dur >= minDurSec) {
+            events.push({
+              type: 'Intervalo de silencio',
+              start: times[silStart],
+              end: times[f - 1],
+              duration: dur,
+              freqHz: 0,
+              levelDb: rmsDb[silStart],
+              snrDb: rmsDb[silStart] - rmsFloor,
+              band: 'Banda completa',
+              note: `Nivel sostenido < ${silThr} dBFS`
+            });
+          }
+          silStart = -1;
+        }
+      }
+      if (silStart >= 0) {
+        const dur = (numFrames - silStart) * frameDt;
+        if (dur >= minDurSec) {
+          events.push({
+            type: 'Intervalo de silencio',
+            start: times[silStart],
+            end: times[numFrames - 1],
+            duration: dur,
+            freqHz: 0,
+            levelDb: rmsDb[silStart],
+            snrDb: rmsDb[silStart] - rmsFloor,
+            band: 'Banda completa',
+            note: `Nivel sostenido < ${silThr} dBFS`
+          });
+        }
+      }
+
+      // 2. Pulsos transitorios & 4. Cambios bruscos de intensidad
+      for (let f = 1; f < numFrames; f++) {
+        const deltaRms = rmsDb[f] - rmsDb[f - 1];
+        const snrRms = rmsDb[f] - rmsFloor;
+        if (snrRms >= snrThr && deltaRms >= Math.max(6, snrThr * 0.6)) {
+          // Check if short transient pulse
+          const nextDrop = (f + 1 < numFrames) && (rmsDb[f] - rmsDb[f + 1] >= 4);
+          events.push({
+            type: nextDrop ? 'Pulso transitorio' : 'Cambio brusco de intensidad',
+            start: times[f],
+            end: times[Math.min(numFrames - 1, f + 1)],
+            duration: frameDt,
+            freqHz: 0,
+            levelDb: rmsDb[f],
+            snrDb: snrRms,
+            band: 'Banda completa',
+            note: `Salto Δ ${deltaRms > 0 ? '+' : ''}${deltaRms.toFixed(1)} dB`
+          });
+        }
+      }
+
+      // 1. Tonos estrechos & 3. Cambios de frecuencia (dominant peak tracking)
+      const domFreqs = new Float32Array(numFrames);
+      const domSnrs = new Float32Array(numFrames);
+      const domLevels = new Float32Array(numFrames);
+
+      for (let f = 0; f < numFrames; f++) {
+        const frame = data[f];
+        let bestBin = 1;
+        let bestDb = -Infinity;
+        for (let b = 2; b < numBins - 1; b++) {
+          if (frame[b] > bestDb) {
+            bestDb = frame[b];
+            bestBin = b;
+          }
+        }
+        // Local spectral median around bestBin (±12 bins)
+        const lo = Math.max(1, bestBin - 12);
+        const hi = Math.min(numBins - 1, bestBin + 12);
+        const neigh = [];
+        for (let b = lo; b <= hi; b++) {
+          if (Math.abs(b - bestBin) > 2) neigh.push(frame[b]);
+        }
+        const localMed = median(neigh);
+        domFreqs[f] = bestBin * binHz;
+        domLevels[f] = bestDb;
+        domSnrs[f] = bestDb - localMed;
+      }
+
+      // Group consecutive narrowband tone frames
+      let toneStart = -1;
+      let toneFreqAcc = 0;
+      let toneMaxDb = -Infinity;
+      let toneMaxSnr = -Infinity;
+      let toneCount = 0;
+
+      for (let f = 0; f < numFrames; f++) {
+        const isTone = domSnrs[f] >= snrThr && domLevels[f] > -95;
+        if (isTone) {
+          if (toneStart < 0) {
+            toneStart = f;
+            toneFreqAcc = domFreqs[f];
+            toneMaxDb = domLevels[f];
+            toneMaxSnr = domSnrs[f];
+            toneCount = 1;
+          } else if (Math.abs(domFreqs[f] - (toneFreqAcc / toneCount)) < Math.max(150, binHz * 4)) {
+            toneFreqAcc += domFreqs[f];
+            toneMaxDb = Math.max(toneMaxDb, domLevels[f]);
+            toneMaxSnr = Math.max(toneMaxSnr, domSnrs[f]);
+            toneCount++;
+          } else {
+            // Frequency jump -> emit frequency change & close previous tone
+            const prevFreq = toneFreqAcc / toneCount;
+            const dur = toneCount * frameDt;
+            if (dur >= minDurSec) {
+              events.push({
+                type: 'Tono estrecho',
+                start: times[toneStart],
+                end: times[f - 1],
+                duration: dur,
+                freqHz: prevFreq,
+                levelDb: toneMaxDb,
+                snrDb: toneMaxSnr,
+                band: getBandName(prevFreq),
+                note: 'Pico espectral estrecho sobre mediana local'
+              });
+            }
+            events.push({
+              type: 'Cambio de frecuencia',
+              start: times[f - 1],
+              end: times[f],
+              duration: frameDt,
+              freqHz: domFreqs[f],
+              levelDb: domLevels[f],
+              snrDb: domSnrs[f],
+              band: getBandName(domFreqs[f]),
+              note: `${formatFreq(prevFreq)} → ${formatFreq(domFreqs[f])}`
+            });
+            toneStart = f;
+            toneFreqAcc = domFreqs[f];
+            toneMaxDb = domLevels[f];
+            toneMaxSnr = domSnrs[f];
+            toneCount = 1;
+          }
+        } else if (toneStart >= 0) {
+          const dur = toneCount * frameDt;
+          if (dur >= minDurSec) {
+            const avgF = toneFreqAcc / toneCount;
+            events.push({
+              type: 'Tono estrecho',
+              start: times[toneStart],
+              end: times[f - 1],
+              duration: dur,
+              freqHz: avgF,
+              levelDb: toneMaxDb,
+              snrDb: toneMaxSnr,
+              band: getBandName(avgF),
+              note: 'Pico espectral estrecho sobre mediana local'
+            });
+          }
+          toneStart = -1;
+        }
+      }
+      if (toneStart >= 0) {
+        const dur = toneCount * frameDt;
+        if (dur >= minDurSec) {
+          const avgF = toneFreqAcc / toneCount;
+          events.push({
+            type: 'Tono estrecho',
+            start: times[toneStart],
+            end: times[numFrames - 1],
+            duration: dur,
+            freqHz: avgF,
+            levelDb: toneMaxDb,
+            snrDb: toneMaxSnr,
+            band: getBandName(avgF),
+            note: 'Pico espectral estrecho sobre mediana local'
+          });
+        }
+      }
+
+      // 5. Patrones repetitivos (Autocorrelation on RMS energy envelope)
+      if (numFrames >= 24) {
+        const env = new Float32Array(numFrames);
+        let meanRms = 0;
+        for (let f = 0; f < numFrames; f++) meanRms += rmsDb[f];
+        meanRms /= numFrames;
+        let norm0 = 0;
+        for (let f = 0; f < numFrames; f++) {
+          env[f] = rmsDb[f] - meanRms;
+          norm0 += env[f] * env[f];
+        }
+        if (norm0 > 1e-3) {
+          const minLag = Math.max(2, Math.round(0.12 / frameDt));
+          const maxLag = Math.min(numFrames >> 1, Math.round(3.0 / frameDt));
+          let bestLag = -1;
+          let bestCorr = 0.45; // minimum correlation threshold
+          for (let lag = minLag; lag <= maxLag; lag++) {
+            let acc = 0;
+            for (let f = 0; f < numFrames - lag; f++) {
+              acc += env[f] * env[f + lag];
+            }
+            const r = acc / norm0;
+            if (r > bestCorr) {
+              bestCorr = r;
+              bestLag = lag;
+            }
+          }
+          if (bestLag > 0) {
+            const periodSec = bestLag * frameDt;
+            const rateHz = 1 / periodSec;
+            events.push({
+              type: 'Patrón repetitivo',
+              start: times[0],
+              end: times[numFrames - 1],
+              duration: times[numFrames - 1] - times[0],
+              freqHz: rateHz,
+              levelDb: meanRms,
+              snrDb: bestCorr * 10,
+              band: 'Envolvente temporal',
+              note: `Período ~${(periodSec * 1000).toFixed(0)} ms (${rateHz.toFixed(2)} Hz), r=${bestCorr.toFixed(2)}`
+            });
+          }
+        }
+      }
+
+      // 7. Posibles modulaciones (Rapid amplitude variance in any active band)
+      bands.forEach(b => {
+        if (!b.available || b.series.length < 16) return;
+        // Count sign flips of derivative exceeding 2.5 dB
+        let flips = 0;
+        let lastSign = 0;
+        for (let f = 1; f < b.series.length; f++) {
+          const d = b.series[f] - b.series[f - 1];
+          if (Math.abs(d) > 2.5) {
+            const s = d > 0 ? 1 : -1;
+            if (lastSign !== 0 && s !== lastSign) flips++;
+            lastSign = s;
+          }
+        }
+        const modRate = flips / Math.max(0.5, rec.duration);
+        if (flips >= 6 && modRate >= 1.5 && b.stdDb >= 3.0) {
+          events.push({
+            type: 'Posible modulación',
+            start: times[0],
+            end: times[numFrames - 1],
+            duration: rec.duration,
+            freqHz: (b.low + b.effectiveHigh) / 2,
+            levelDb: b.meanDb,
+            snrDb: b.snrPeak,
+            band: b.label,
+            note: `Oscilación de amplitud (~${(modRate / 2).toFixed(1)} ciclos/s, σ=${b.stdDb.toFixed(1)} dB)`
+          });
+        }
+      });
+
+      events.sort((a, b) => a.start - b.start);
+      return events;
+    }
+
+    // =========================================================================
+    // 6. WAV ENCODER (UNCOMPRESSED 16-BIT PCM)
+    // =========================================================================
+    function encodeWAV(pcm, sampleRate) {
+      const numSamples = pcm.length;
+      const buffer = new ArrayBuffer(44 + numSamples * 2);
+      const view = new DataView(buffer);
+
+      const writeStr = (offset, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      };
+
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + numSamples * 2, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true); // PCM chunk size
+      view.setUint16(20, 1, true);  // AudioFormat = 1 (PCM)
+      view.setUint16(22, 1, true);  // NumChannels = 1 (Mono)
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true); // ByteRate
+      view.setUint16(32, 2, true);  // BlockAlign
+      view.setUint16(34, 16, true); // BitsPerSample
+      writeStr(36, 'data');
+      view.setUint32(40, numSamples * 2, true);
+
+      let offset = 44;
+      for (let i = 0; i < numSamples; i++) {
+        const s = Math.max(-1, Math.min(1, pcm[i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+        offset += 2;
+      }
+      return new Blob([buffer], { type: 'audio/wav' });
+    }
+
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        a.remove();
+        URL.revokeObjectURL(url);
+      }, 1000);
+    }
+
+    // =========================================================================
+    // 7. RECORDING, PLAYBACK & IMPORT LOGIC
+    // =========================================================================
+    async function requestWakeLock() {
+      const badge = $('wakeLockBadge');
+      badge.classList.remove('hidden');
+      if ('wakeLock' in navigator) {
+        try {
+          state.wakeLock = await navigator.wakeLock.request('screen');
+          badge.textContent = 'WakeLock: Activo';
+          badge.classList.add('text-lum-teal');
+        } catch {
+          badge.textContent = 'WakeLock: No permitido';
+        }
+      } else {
+        badge.textContent = 'WakeLock: No soportado';
+      }
+    }
+
+    function releaseWakeLock() {
+      if (state.wakeLock) {
+        state.wakeLock.release().catch(() => {});
+        state.wakeLock = null;
+      }
+      const badge = $('wakeLockBadge');
+      badge.textContent = 'WakeLock: Inactivo';
+      badge.classList.remove('text-lum-teal');
+    }
+
+    async function startRecording() {
+      stopPlayback();
+      try {
+        const ctx = ensureAudioContext();
+        await ctx.resume();
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('getUserMedia no está disponible (requiere HTTPS en Safari/iOS).');
+        }
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          }
+        });
+
+        const track = stream.getAudioTracks()[0];
+        const trackSettings = track && typeof track.getSettings === 'function' ? track.getSettings() : {};
+
+        state.mediaStream = stream;
+        state.liveSampleRate = ctx.sampleRate;
+        state.liveTrackSettings = trackSettings;
+        state.pcmChunks = [];
+        state.recordedSamples = 0;
+        state.liveClippingDetected = false;
+        state.liveMarkers = [];
+        state.isRecording = true;
+        state.isPaused = false;
+
+        // Update diagnostics UI immediately
+        updateDiagnosticsUI(ctx.sampleRate, trackSettings, 1);
+
+        // Setup ScriptProcessorNode (reliable on iOS Safari)
+        const source = ctx.createMediaStreamSource(stream);
+        const processor = ctx.createScriptProcessor(4096, 1, 1);
+        const zeroGain = ctx.createGain();
+        zeroGain.gain.value = 0;
+
+        processor.onaudioprocess = (e) => {
+          if (!state.isRecording || state.isPaused) return;
+          const input = e.inputBuffer.getChannelData(0);
+          const copy = new Float32Array(input.length);
+          copy.set(input);
+          state.pcmChunks.push(copy);
+          state.recordedSamples += copy.length;
+
+          // Compute RMS & peak for live meter
+          let sumSq = 0;
+          let peak = 0;
+          for (let i = 0; i < copy.length; i++) {
+            const v = Math.abs(copy[i]);
+            if (v > peak) peak = v;
+            sumSq += copy[i] * copy[i];
+          }
+          const rms = Math.sqrt(sumSq / copy.length);
+          const db = 20 * Math.log10(rms + 1e-12);
+          if (peak >= 0.99) {
+            state.liveClippingDetected = true;
+            $('clipIndicator').classList.remove('hidden');
+          }
+
+          $('recTimer').textContent = formatTime(state.recordedSamples / state.liveSampleRate);
+          $('liveDbText').textContent = `${db.toFixed(1)} dBFS`;
+          const pct = Math.max(0, Math.min(100, ((db + 80) / 80) * 100));
+          $('levelMeterBar').style.width = `${pct}%`;
+
+          drawLiveWaveform(copy);
+        };
+
+        source.connect(processor);
+        processor.connect(zeroGain);
+        zeroGain.connect(ctx.destination);
+
+        state.sourceNode = source;
+        state.processorNode = processor;
+        state.zeroGainNode = zeroGain;
+
+        await requestWakeLock();
+
+        // Update buttons
+        $('btnRecord').disabled = true;
+        $('btnPause').disabled = false;
+        $('btnPause').textContent = 'Pausar';
+        $('btnStop').disabled = false;
+        $('btnPerception').disabled = false;
+        $('recIndicator').className = 'w-2.5 h-2.5 rounded-full bg-lum-rose pulse-rec';
+        $('clipIndicator').classList.add('hidden');
+        showToast('Grabación iniciada en PCM local.', 'info');
+      } catch (err) {
+        showToast(`Error de micrófono: ${err.message || err}`, 'error');
+      }
+    }
+
+    function togglePauseRecording() {
+      if (!state.isRecording) return;
+      state.isPaused = !state.isPaused;
+      $('btnPause').textContent = state.isPaused ? 'Reanudar' : 'Pausar';
+      $('recIndicator').className = state.isPaused
+        ? 'w-2.5 h-2.5 rounded-full bg-lum-amber'
+        : 'w-2.5 h-2.5 rounded-full bg-lum-rose pulse-rec';
+      showToast(state.isPaused ? 'Grabación en pausa.' : 'Grabación reanudada.', 'info');
+    }
+
+    function stopRecording() {
+      if (!state.isRecording) return;
+      state.isRecording = false;
+      state.isPaused = false;
+      releaseWakeLock();
+
+      if (state.processorNode) { state.processorNode.disconnect(); state.processorNode = null; }
+      if (state.sourceNode) { state.sourceNode.disconnect(); state.sourceNode = null; }
+      if (state.zeroGainNode) { state.zeroGainNode.disconnect(); state.zeroGainNode = null; }
+      if (state.mediaStream) {
+        state.mediaStream.getTracks().forEach(t => t.stop());
+        state.mediaStream = null;
+      }
+
+      $('btnRecord').disabled = false;
+      $('btnPause').disabled = true;
+      $('btnStop').disabled = true;
+      $('recIndicator').className = 'w-2.5 h-2.5 rounded-full bg-lum-muted';
+      $('levelMeterBar').style.width = '0%';
+
+      if (state.recordedSamples === 0) {
+        showToast('No se capturaron muestras de audio.', 'warn');
+        return;
+      }
+
+      // Merge Float32 chunks
+      const pcm = new Float32Array(state.recordedSamples);
+      let offset = 0;
+      for (const chunk of state.pcmChunks) {
+        pcm.set(chunk, offset);
+        offset += chunk.length;
+      }
+      state.pcmChunks = [];
+
+      const count = state.recordings.length + 1;
+      const recName = `Grabación #${count} (${new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' })})`;
+      registerNewRecording({
+        name: recName,
+        pcm,
+        sampleRate: state.liveSampleRate,
+        trackSettings: state.liveTrackSettings,
+        clipping: state.liveClippingDetected,
+        markers: [...state.liveMarkers]
+      });
+      showToast('Grabación procesada y lista para análisis.', 'info');
+    }
+
+    function registerNewRecording({ name, pcm, sampleRate, trackSettings, clipping, markers }) {
+      const id = 'rec_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+      const duration = pcm.length / sampleRate;
+      const nyquist = sampleRate / 2;
+      const stft = computeSTFT(pcm, sampleRate, state.fftSize);
+      const bands = analyzeBands(stft, clipping);
+      const rec = {
+        id, name,
+        createdAt: new Date().toISOString(),
+        sampleRate, nyquist, pcm, duration,
+        trackSettings: trackSettings || {},
+        clipping: !!clipping,
+        markers: markers || [],
+        stft, bands, events: []
+      };
+      rec.events = detectEvents(rec);
+      state.recordings.push(rec);
+      setActiveRecording(id);
+      updateCompareSelectors();
+    }
+
+    function setActiveRecording(id) {
+      stopPlayback();
+      state.activeRecId = id;
+      const rec = getActiveRec();
+      if (!rec) return;
+
+      // Update header badge
+      $('statusDot').className = 'w-2 h-2 rounded-full bg-lum-teal';
+      $('headerRateText').className = 'text-lum-teal';
+      $('headerRateText').textContent = `${rec.sampleRate} Hz · Nyq ${(rec.nyquist / 1000).toFixed(1)} kHz`;
+
+      // Update session bar
+      $('sessionBar').classList.remove('hidden');
+      const sel = $('activeRecordingSelect');
+      sel.innerHTML = state.recordings.map(r => `<option value="${r.id}" ${r.id === id ? 'selected' : ''}>${r.name}</option>`).join('');
+      $('activeRecordingMeta').textContent = `${rec.duration.toFixed(2)}s · ${rec.sampleRate} Hz`;
+
+      // Update diagnostics & playback
+      updateDiagnosticsUI(rec.sampleRate, rec.trackSettings, 1);
+      $('playbackBox').classList.remove('hidden');
+      $('btnDownloadWavQuick').disabled = false;
+      $('btnPerception').disabled = false;
+      $('playbackSlider').max = rec.duration;
+      $('playbackSlider').value = 0;
+      $('playbackTimeText').textContent = `0.00s / ${rec.duration.toFixed(2)}s`;
+
+      // Reset interval & view
+      state.intervalStart = 0;
+      state.intervalEnd = Number(rec.duration.toFixed(2));
+      $('intervalStartInput').value = 0;
+      $('intervalEndInput').value = state.intervalEnd;
+      $('intervalEndInput').max = state.intervalEnd;
+      $('intervalStartInput').max = state.intervalEnd;
+
+      // Draw static waveform of active recording
+      drawLiveWaveform(rec.pcm);
+
+      // Refresh all analysis views
+      renderSpectrogramSection();
+      renderEventsSection();
+      renderExportSummary();
+    }
+
+    function updateDiagnosticsUI(sampleRate, settings, channels) {
+      const nyq = sampleRate / 2;
+      $('diagSampleRate').textContent = `${sampleRate} Hz`;
+      $('diagNyquist').textContent = `${(nyq / 1000).toFixed(2)} kHz`;
+      $('diagChannels').textContent = `${channels} ch · Float32 PCM`;
+
+      const fmtSet = (key) => {
+        if (!settings || settings[key] === undefined) return 'No expuesto por Safari/nav';
+        return `Aplicado: ${settings[key]}`;
+      };
+      $('diagEcho').textContent = fmtSet('echoCancellation');
+      $('diagNoise').textContent = fmtSet('noiseSuppression');
+      $('diagAgc').textContent = fmtSet('autoGainControl');
+    }
+
+    function drawLiveWaveform(samples) {
+      const canvas = $('liveWaveCanvas');
+      const { ctx, w, h } = setupHiDPICanvas(canvas);
+      ctx.fillStyle = '#040711';
+      ctx.fillRect(0, 0, w, h);
+
+      // Center line
+      ctx.strokeStyle = '#16203A';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, h / 2);
+      ctx.lineTo(w, h / 2);
+      ctx.stroke();
+
+      if (!samples || samples.length === 0) return;
+
+      ctx.strokeStyle = '#2DD4BF';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      const step = Math.max(1, Math.floor(samples.length / w));
+      for (let x = 0; x < w; x++) {
+        const idx = Math.min(samples.length - 1, x * step);
+        const y = (0.5 - samples[idx] * 0.45) * h;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    // Playback controls
+    function togglePlayback() {
+      const rec = getActiveRec();
+      if (!rec) return;
+      if (state.isPlaying) {
+        stopPlayback();
+        return;
+      }
+      try {
+        const ctx = ensureAudioContext();
+        const buf = ctx.createBuffer(1, rec.pcm.length, rec.sampleRate);
+        buf.copyToChannel(rec.pcm, 0);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+
+        const offset = Math.min(rec.duration - 0.01, Math.max(0, Number($('playbackSlider').value) || 0));
+        state.playOffsetSec = offset;
+        state.playStartTimeCtx = ctx.currentTime;
+        state.playSource = src;
+        state.isPlaying = true;
+        $('btnPlayPause').textContent = '■ Detener';
+
+        src.onended = () => {
+          if (state.isPlaying) stopPlayback();
+        };
+        src.start(0, offset);
+
+        const tick = () => {
+          if (!state.isPlaying) return;
+          const elapsed = state.playOffsetSec + (ctx.currentTime - state.playStartTimeCtx);
+          if (elapsed >= rec.duration) {
+            stopPlayback();
+            return;
+          }
+          $('playbackSlider').value = elapsed;
+          $('playbackTimeText').textContent = `${elapsed.toFixed(2)}s / ${rec.duration.toFixed(2)}s`;
+          state.playRafId = requestAnimationFrame(tick);
+        };
+        state.playRafId = requestAnimationFrame(tick);
+      } catch (err) {
+        showToast(`Error al reproducir: ${err.message}`, 'error');
+      }
+    }
+
+    function stopPlayback() {
+      state.isPlaying = false;
+      if (state.playRafId) cancelAnimationFrame(state.playRafId);
+      if (state.playSource) {
+        try { state.playSource.stop(); } catch {}
+        state.playSource.disconnect();
+        state.playSource = null;
+      }
+      $('btnPlayPause').textContent = '▶ Reproducir';
+    }
+
+    // File Import
+    async function handleFileImport(file, assignCompareSlot = null) {
+      if (!file) return;
+      try {
+        const ctx = ensureAudioContext();
+        const arrayBuf = await file.arrayBuffer();
+        const audioBuf = await ctx.decodeAudioData(arrayBuf);
+        // Mix down to mono Float32
+        const len = audioBuf.length;
+        const pcm = new Float32Array(len);
+        const nCh = audioBuf.numberOfChannels;
+        let clipping = false;
+        for (let ch = 0; ch < nCh; ch++) {
+          const chData = audioBuf.getChannelData(ch);
+          for (let i = 0; i < len; i++) {
+            pcm[i] += chData[i] / nCh;
+          }
+        }
+        for (let i = 0; i < len; i++) {
+          if (Math.abs(pcm[i]) >= 0.99) { clipping = true; break; }
+        }
+
+        registerNewRecording({
+          name: file.name,
+          pcm,
+          sampleRate: audioBuf.sampleRate,
+          trackSettings: { importedFile: file.name, originalChannels: nCh },
+          clipping,
+          markers: []
+        });
+
+        const newest = state.recordings[state.recordings.length - 1];
+        if (assignCompareSlot === 'A') {
+          state.compareAId = newest.id;
+          updateCompareSelectors();
+          renderComparison();
+        } else if (assignCompareSlot === 'B') {
+          state.compareBId = newest.id;
+          updateCompareSelectors();
+          renderComparison();
+        }
+        showToast(`Archivo "${file.name}" decodificado (${audioBuf.sampleRate} Hz).`, 'info');
+      } catch (err) {
+        showToast(`No se pudo decodificar el archivo: ${err.message || 'formato no compatible'}`, 'error');
+      }
+    }
+
+    // =========================================================================
+    // 8. PERCEPTION MARKERS DRAWER
+    // =========================================================================
+    function openPerceptionDrawer() {
+      let t = 0;
+      if (state.isRecording && state.liveSampleRate > 0) {
+        t = state.recordedSamples / state.liveSampleRate;
+      } else if (state.isPlaying) {
+        t = Number($('playbackSlider').value) || 0;
+      } else if (state.cursor) {
+        t = state.cursor.t;
+      } else {
+        t = Number($('playbackSlider').value) || 0;
+      }
+      state.pendingMarkerTime = t;
+      $('markerTimestampLabel').textContent = `${t.toFixed(3)} s`;
+      $('markerNotesInput').value = '';
+      $('subjIntSlider').value = 0;
+      $('subjIntVal').textContent = 'No especificada';
+      $('perceptionDrawer').classList.remove('translate-y-full');
+    }
+
+    function closePerceptionDrawer() {
+      $('perceptionDrawer').classList.add('translate-y-full');
+    }
+
+    function savePerceptionMarker() {
+      const subj = Number($('subjIntSlider').value);
+      const marker = {
+        id: 'mk_' + Date.now(),
+        timestamp: state.pendingMarkerTime,
+        type: state.pendingMarkerType,
+        intensity: subj > 0 ? subj : null,
+        notes: $('markerNotesInput').value.trim()
+      };
+
+      if (state.isRecording) {
+        state.liveMarkers.push(marker);
+      } else {
+        const rec = getActiveRec();
+        if (rec) {
+          rec.markers.push(marker);
+          rec.markers.sort((a, b) => a.timestamp - b.timestamp);
+          renderSpectrogramCanvas();
+          renderEventsSection();
+          renderExportSummary();
+        }
+      }
+      closePerceptionDrawer();
+      showToast(`Marcador "${marker.type}" guardado en ${marker.timestamp.toFixed(2)} s.`, 'info');
+    }
+
+    // =========================================================================
+    // 9. SPECTROGRAM RENDERER & BANDS UI
+    // =========================================================================
+    // Scientific Midnight -> Turquoise -> Violet -> Amber/White colormap
+    function dbToRGB(val, minDb, maxDb) {
+      const t = Math.max(0, Math.min(1, (val - minDb) / Math.max(1, maxDb - minDb)));
+      let r, g, b;
+      if (t < 0.25) {
+        const k = t / 0.25;
+        r = 6 + k * 14;
+        g = 10 + k * 25;
+        b = 23 + k * 65;
+      } else if (t < 0.55) {
+        const k = (t - 0.25) / 0.30;
+        r = 20 + k * 25;
+        g = 35 + k * 177;
+        b = 88 + k * 103;
+      } else if (t < 0.82) {
+        const k = (t - 0.55) / 0.27;
+        r = 45 + k * 122;
+        g = 212 - k * 73;
+        b = 191 + k * 59;
+      } else {
+        const k = (t - 0.82) / 0.18;
+        r = 167 + k * 88;
+        g = 139 + k * 105;
+        b = 250 - k * 60;
+      }
+      return [r | 0, g | 0, b | 0];
+    }
+
+    function getVisibleSpecBounds(rec) {
+      const totalT = rec.duration;
+      const visT = totalT / state.zoomTime;
+      const tMin = (totalT - visT) * (state.panTime / 100);
+      const tMax = Math.min(totalT, tMin + visT);
+
+      const nyq = rec.nyquist;
+      const visF = nyq / state.zoomFreq;
+      const fMin = (nyq - visF) * (state.panFreq / 100);
+      const fMax = Math.min(nyq, fMin + visF);
+      return { tMin, tMax, fMin, fMax };
+    }
+
+    function freqToY(freq, fMin, fMax, plotTop, plotH, isLog) {
+      if (isLog) {
+        const minL = Math.log10(Math.max(20, fMin));
+        const maxL = Math.log10(Math.max(21, fMax));
+        const norm = (Math.log10(Math.max(20, freq)) - minL) / Math.max(1e-6, maxL - minL);
+        return plotTop + plotH * (1 - norm);
+      }
+      const norm = (freq - fMin) / Math.max(1, fMax - fMin);
+      return plotTop + plotH * (1 - norm);
+    }
+
+    function yToFreq(y, fMin, fMax, plotTop, plotH, isLog) {
+      const norm = 1 - (y - plotTop) / Math.max(1, plotH);
+      if (isLog) {
+        const minL = Math.log10(Math.max(20, fMin));
+        const maxL = Math.log10(Math.max(21, fMax));
+        return Math.pow(10, minL + norm * (maxL - minL));
+      }
+      return fMin + norm * (fMax - fMin);
+    }
+
+    function renderSpectrogramSection() {
+      const rec = getActiveRec();
+      if (!rec) {
+        $('specEmptyState').classList.remove('hidden');
+        $('specContent').classList.add('hidden');
+        return;
+      }
+      $('specEmptyState').classList.add('hidden');
+      $('specContent').classList.remove('hidden');
+
+      if (rec.stft.hopAdapted) {
+        $('hopAdaptedNote').textContent = `Hop adaptado (${rec.stft.hopSize} muestras) para memoria iOS`;
+        $('hopAdaptedNote').classList.remove('hidden');
+      } else {
+        $('hopAdaptedNote').classList.add('hidden');
+      }
+
+      renderSpectrogramCanvas();
+      renderSpectralPeaksTable();
+      renderBandsGrid();
+    }
+
+    function renderSpectrogramCanvas(targetCanvas = $('spectrogramCanvas'), customRec = null, customOpts = null) {
+      const rec = customRec || getActiveRec();
+      if (!rec || !targetCanvas) return;
+
+      const { ctx, w, h } = setupHiDPICanvas(targetCanvas);
+      const padL = 48, padR = 44, padT = 12, padB = 26;
+      const plotW = Math.max(10, w - padL - padR);
+      const plotH = Math.max(10, h - padT - padB);
+
+      ctx.fillStyle = '#040711';
+      ctx.fillRect(0, 0, w, h);
+
+      const bounds = customOpts ? customOpts.bounds : getVisibleSpecBounds(rec);
+      const { tMin, tMax, fMin, fMax } = bounds;
+      const isLog = (customOpts ? customOpts.freqScale : state.freqScale) === 'log';
+      const minDb = customOpts ? customOpts.minDb : state.minDb;
+      const maxDb = customOpts ? customOpts.maxDb : state.maxDb;
+
+      const { stft } = rec;
+      const { numFrames, numBins, sampleRate, fftSize, times, data } = stft;
+      const binHz = sampleRate / fftSize;
+
+      // Render heatmap pixel-by-pixel via ImageData for speed
+      const imgW = Math.max(1, Math.floor(plotW));
+      const imgH = Math.max(1, Math.floor(plotH));
+      const imgData = ctx.createImageData(imgW, imgH);
+      const buf = imgData.data;
+
+      // Precompute y -> bin mapping
+      const yToBin = new Int32Array(imgH);
+      for (let py = 0; py < imgH; py++) {
+        const freq = yToFreq(padT + py, fMin, fMax, padT, imgH, isLog);
+        const bin = Math.round(freq / binHz);
+        yToBin[py] = Math.max(0, Math.min(numBins - 1, bin));
+      }
+
+      // Precompute x -> frame mapping
+      const xToFrame = new Int32Array(imgW);
+      const tSpan = Math.max(1e-6, tMax - tMin);
+      const dtApprox = numFrames > 1 ? (times[numFrames - 1] - times[0]) / (numFrames - 1) : 1;
+      for (let px = 0; px < imgW; px++) {
+        const t = tMin + (px / imgW) * tSpan;
+        let fIdx = Math.round((t - times[0]) / Math.max(1e-6, dtApprox));
+        xToFrame[px] = Math.max(0, Math.min(numFrames - 1, fIdx));
+      }
+
+      for (let py = 0; py < imgH; py++) {
+        const bin = yToBin[py];
+        const rowOff = py * imgW * 4;
+        for (let px = 0; px < imgW; px++) {
+          const val = data[xToFrame[px]][bin];
+          const [r, g, b] = dbToRGB(val, minDb, maxDb);
+          const idx = rowOff + px * 4;
+          buf[idx] = r;
+          buf[idx + 1] = g;
+          buf[idx + 2] = b;
+          buf[idx + 3] = 255;
+        }
+      }
+
+      // Draw ImageData via offscreen canvas to respect HiDPI transform
+      const off = document.createElement('canvas');
+      off.width = imgW;
+      off.height = imgH;
+      off.getContext('2d').putImageData(imgData, 0, 0);
+      ctx.drawImage(off, padL, padT, plotW, plotH);
+
+      // Draw Axes & Grid
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '10px JetBrains Mono, monospace';
+      ctx.lineWidth = 1;
+
+      // Y-axis ticks (Frequency, strictly <= Nyquist)
+      const yTicks = 5;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i <= yTicks; i++) {
+        const frac = i / yTicks;
+        const y = padT + plotH * (1 - frac);
+        const fVal = yToFreq(y, fMin, fMax, padT, plotH, isLog);
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(padL + plotW, y);
+        ctx.stroke();
+        ctx.fillText(fVal >= 1000 ? `${(fVal / 1000).toFixed(1)}k` : `${Math.round(fVal)}`, padL - 5, y);
+      }
+
+      // X-axis ticks (Time in seconds)
+      const xTicks = 5;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (let i = 0; i <= xTicks; i++) {
+        const frac = i / xTicks;
+        const x = padL + plotW * frac;
+        const tVal = tMin + frac * tSpan;
+        ctx.beginPath();
+        ctx.moveTo(x, padT);
+        ctx.lineTo(x, padT + plotH);
+        ctx.stroke();
+        ctx.fillText(`${tVal.toFixed(1)}s`, x, padT + plotH + 6);
+      }
+
+      // Colorbar (dB) on right
+      const cbX = padL + plotW + 8;
+      const cbW = 10;
+      for (let py = 0; py < plotH; py++) {
+        const db = maxDb - (py / plotH) * (maxDb - minDb);
+        const [r, g, b] = dbToRGB(db, minDb, maxDb);
+        ctx.fillStyle = `rgb(${r},${g},${b})`;
+        ctx.fillRect(cbX, padT + py, cbW, 1.5);
+      }
+      ctx.fillStyle = '#94A3B8';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(`${maxDb}`, cbX + cbW + 3, padT);
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(`${minDb}`, cbX + cbW + 3, padT + plotH);
+
+      // Selected Interval highlight (only on main spectrogram)
+      if (!customOpts && (state.intervalStart > 0 || state.intervalEnd < rec.duration)) {
+        const x1 = padL + ((state.intervalStart - tMin) / tSpan) * plotW;
+        const x2 = padL + ((state.intervalEnd - tMin) / tSpan) * plotW;
+        const cx1 = Math.max(padL, Math.min(padL + plotW, x1));
+        const cx2 = Math.max(padL, Math.min(padL + plotW, x2));
+        if (cx2 > cx1) {
+          ctx.fillStyle = 'rgba(45, 212, 191, 0.12)';
+          ctx.fillRect(cx1, padT, cx2 - cx1, plotH);
+          ctx.strokeStyle = 'rgba(45, 212, 191, 0.7)';
+          ctx.strokeRect(cx1, padT, cx2 - cx1, plotH);
+        }
+      }
+
+      // Overlay Detected Events
+      if (!customOpts && state.showEvents && rec.events) {
+        rec.events.forEach(ev => {
+          if (ev.end < tMin || ev.start > tMax) return;
+          const x = padL + ((ev.start - tMin) / tSpan) * plotW;
+          if (x < padL || x > padL + plotW) return;
+          if (ev.freqHz > 0 && ev.freqHz >= fMin && ev.freqHz <= fMax) {
+            const y = freqToY(ev.freqHz, fMin, fMax, padT, plotH, isLog);
+            ctx.fillStyle = '#2DD4BF';
+            ctx.beginPath();
+            ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.strokeStyle = 'rgba(45, 212, 191, 0.45)';
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(x, padT);
+            ctx.lineTo(x, padT + plotH);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+        });
+      }
+
+      // Overlay Perception Markers (Vertical violet lines)
+      if ((!customOpts && state.showMarkers) || (customOpts && customOpts.showMarkers)) {
+        (rec.markers || []).forEach(mk => {
+          if (mk.timestamp < tMin || mk.timestamp > tMax) return;
+          const x = padL + ((mk.timestamp - tMin) / tSpan) * plotW;
+          ctx.strokeStyle = '#A78BFA';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(x, padT);
+          ctx.lineTo(x, padT + plotH);
+          ctx.stroke();
+          ctx.fillStyle = '#A78BFA';
+          ctx.beginPath();
+          ctx.arc(x, padT + 6, 4, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // Crosshair
+      if (!customOpts && state.cursor) {
+        const { t, f } = state.cursor;
+        if (t >= tMin && t <= tMax && f >= fMin && f <= fMax) {
+          const cx = padL + ((t - tMin) / tSpan) * plotW;
+          const cy = freqToY(f, fMin, fMax, padT, plotH, isLog);
+          ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(cx, padT); ctx.lineTo(cx, padT + plotH);
+          ctx.moveTo(padL, cy); ctx.lineTo(padL + plotW, cy);
+          ctx.stroke();
+        }
+      }
+    }
+
+    function handleSpecPointer(e) {
+      const rec = getActiveRec();
+      if (!rec) return;
+      const canvas = $('spectrogramCanvas');
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+
+      const padL = 48, padR = 44, padT = 12, padB = 26;
+      const plotW = Math.max(10, rect.width - padL - padR);
+      const plotH = Math.max(10, rect.height - padT - padB);
+      if (x < padL || x > padL + plotW || y < padT || y > padT + plotH) return;
+
+      const { tMin, tMax, fMin, fMax } = getVisibleSpecBounds(rec);
+      const t = tMin + ((x - padL) / plotW) * (tMax - tMin);
+      const f = yToFreq(y, fMin, fMax, padT, plotH, state.freqScale === 'log');
+
+      const { stft } = rec;
+      const dtApprox = stft.numFrames > 1 ? (stft.times[stft.numFrames - 1] - stft.times[0]) / (stft.numFrames - 1) : 1;
+      const fIdx = Math.max(0, Math.min(stft.numFrames - 1, Math.round((t - stft.times[0]) / Math.max(1e-6, dtApprox))));
+      const bin = Math.max(0, Math.min(stft.numBins - 1, Math.round(f / (stft.sampleRate / stft.fftSize))));
+      const db = stft.data[fIdx][bin];
+
+      state.cursor = { t, f, db };
+      $('cursorTime').textContent = `${t.toFixed(3)} s`;
+      $('cursorFreq').textContent = formatFreq(f);
+      $('cursorDb').textContent = `${db.toFixed(1)} dB`;
+      renderSpectrogramCanvas();
+    }
+
+    function renderSpectralPeaksTable() {
+      const rec = getActiveRec();
+      if (!rec) return;
+      const { stft } = rec;
+      const { numFrames, numBins, sampleRate, fftSize, times, data } = stft;
+      const binHz = sampleRate / fftSize;
+
+      // Average spectrum within selected interval
+      const avg = new Float32Array(numBins);
+      let count = 0;
+      for (let f = 0; f < numFrames; f++) {
+        if (times[f] >= state.intervalStart && times[f] <= state.intervalEnd) {
+          const fr = data[f];
+          for (let b = 0; b < numBins; b++) avg[b] += fr[b];
+          count++;
+        }
+      }
+      if (count === 0) {
+        for (let b = 0; b < numBins; b++) avg[b] = stft.avgSpectrum[b];
+      } else {
+        for (let b = 0; b < numBins; b++) avg[b] /= count;
+      }
+
+      // Extract local maxima
+      const peaks = [];
+      for (let b = 2; b < numBins - 2; b++) {
+        if (avg[b] > avg[b - 1] && avg[b] > avg[b + 1] && avg[b] > -105) {
+          const localFloor = 0.5 * (avg[Math.max(1, b - 8)] + avg[Math.min(numBins - 1, b + 8)]);
+          const snr = avg[b] - localFloor;
+          if (snr > 2.5) {
+            const hz = b * binHz;
+            const band = BANDS_DEF.find(x => hz >= x.low && hz < x.high);
+            peaks.push({ hz, db: avg[b], snr, band: band ? band.label : '—' });
+          }
+        }
+      }
+      peaks.sort((a, b) => b.db - a.db);
+      const top = peaks.slice(0, 8);
+
+      const tbody = $('spectralPeaksBody');
+      if (top.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-2 text-lum-muted text-center">Sin picos espectrales prominentes en este intervalo.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = top.map((p, i) => `
+        <tr>
+          <td class="py-1.5 pr-2 text-lum-muted">${i + 1}</td>
+          <td class="py-1.5 pr-2 text-lum-teal font-semibold">${formatFreq(p.hz)}</td>
+          <td class="py-1.5 pr-2 text-white">${p.db.toFixed(1)} dB</td>
+          <td class="py-1.5 pr-2 text-lum-violet">+${p.snr.toFixed(1)} dB</td>
+          <td class="py-1.5 text-lum-muted">${p.band}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderBandsGrid() {
+      const rec = getActiveRec();
+      if (!rec) return;
+      $('bandNyquistBadge').textContent = `Nyquist: ${(rec.nyquist / 1000).toFixed(2)} kHz`;
+
+      const grid = $('bandsGrid');
+      grid.innerHTML = '';
+
+      const badgeColors = {
+        energy: 'bg-lum-teal/15 text-lum-teal border-lum-teal/30',
+        noise: 'bg-slate-700/40 text-slate-300 border-slate-600/40',
+        artifact: 'bg-lum-rose/15 text-lum-rose border-lum-rose/30',
+        undetermined: 'bg-lum-violet/15 text-lum-violet border-lum-violet/30'
+      };
+
+      rec.bands.forEach((b, idx) => {
+        const card = document.createElement('div');
+        card.className = 'bg-lum-bg border border-lum-border rounded-xl p-3 space-y-2';
+
+        if (!b.available) {
+          card.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-lum-muted">${b.label}</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-lum-rose/10 text-lum-rose border border-lum-rose/30">No disponible</span>
+            </div>
+            <p class="text-[11px] text-lum-muted leading-snug">Excede el límite de Nyquist (${(rec.nyquist / 1000).toFixed(2)} kHz) del muestreo actual (${rec.sampleRate} Hz).</p>
+          `;
+          grid.appendChild(card);
+          return;
+        }
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-xs font-semibold text-white">${b.label}</span>
+            <span class="text-[10px] font-mono text-lum-muted">${b.partial ? `≤${(b.effectiveHigh / 1000).toFixed(1)}k` : 'OK'}</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1 text-[10px] font-mono">
+            <div><span class="text-lum-muted block">Piso</span><strong class="text-white">${b.medianDb.toFixed(1)}</strong></div>
+            <div><span class="text-lum-muted block">Pico</span><strong class="text-lum-teal">${b.peakDb.toFixed(1)}</strong></div>
+            <div><span class="text-lum-muted block">Var σ</span><strong class="text-lum-violet">${b.stdDb.toFixed(1)}</strong></div>
+          </div>
+          <div class="w-full h-10 rounded bg-[#040711] border border-lum-border/60 overflow-hidden">
+            <canvas id="sparkBand_${idx}" class="w-full h-full"></canvas>
+          </div>
+          <div class="text-[10px] px-2 py-0.5 rounded border inline-block ${badgeColors[b.classType]}">${b.classification}</div>
+        `;
+        grid.appendChild(card);
+
+        // Draw sparkline
+        requestAnimationFrame(() => {
+          const c = $(`sparkBand_${idx}`);
+          if (!c) return;
+          const { ctx, w, h } = setupHiDPICanvas(c);
+          ctx.fillStyle = '#040711';
+          ctx.fillRect(0, 0, w, h);
+          const s = b.series;
+          if (!s || s.length === 0) return;
+          const minV = Math.min(b.medianDb - 10, -110);
+          const maxV = Math.max(b.peakDb + 5, minV + 20);
+          ctx.strokeStyle = b.classType === 'energy' ? '#2DD4BF' : '#A78BFA';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          for (let i = 0; i < s.length; i++) {
+            const x = (i / Math.max(1, s.length - 1)) * w;
+            const y = h - ((s[i] - minV) / (maxV - minV)) * (h - 4) - 2;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        });
+      });
+    }
+
+    // =========================================================================
+    // 10. EVENTS SECTION UI
+    // =========================================================================
+    function renderEventsSection() {
+      const rec = getActiveRec();
+      if (!rec) {
+        $('eventsEmptyState').classList.remove('hidden');
+        $('eventsContent').classList.add('hidden');
+        return;
+      }
+      $('eventsEmptyState').classList.add('hidden');
+      $('eventsContent').classList.remove('hidden');
+
+      const types = ['Todos', 'Tono estrecho', 'Pulso transitorio', 'Cambio de frecuencia', 'Cambio brusco de intensidad', 'Patrón repetitivo', 'Intervalo de silencio', 'Posible modulación'];
+      $('eventFilterPills').innerHTML = types.map(t => {
+        const active = state.activeEventFilter === t;
+        return `<button data-evfilter="${t}" class="ev-filter-btn px-2.5 py-1 rounded-lg border transition ${active ? 'bg-lum-teal/20 border-lum-teal text-lum-teal font-semibold' : 'bg-lum-bg border-lum-border text-lum-muted'}">${t}</button>`;
+      }).join('');
+
+      document.querySelectorAll('.ev-filter-btn').forEach(btn => {
+        btn.onclick = () => {
+          state.activeEventFilter = btn.dataset.evfilter;
+          renderEventsSection();
+        };
+      });
+
+      const filtered = state.activeEventFilter === 'Todos'
+        ? rec.events
+        : rec.events.filter(e => e.type === state.activeEventFilter);
+
+      $('eventsCount').textContent = filtered.length;
+      const list = $('eventsListContainer');
+      if (filtered.length === 0) {
+        list.innerHTML = `<div class="text-xs text-lum-muted text-center py-4">No se detectaron eventos con los umbrales actuales.</div>`;
+      } else {
+        list.innerHTML = filtered.map(ev => `
+          <div class="ev-item cursor-pointer bg-lum-bg border border-lum-border hover:border-lum-teal rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 transition" data-start="${ev.start}" data-end="${ev.end}">
+            <div class="space-y-0.5">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-white">${ev.type}</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-lum-card2 text-lum-teal">${ev.band}</span>
+              </div>
+              <div class="text-[11px] text-lum-muted">${ev.note}</div>
+            </div>
+            <div class="text-right font-mono text-[11px]">
+              <div class="text-white">${ev.start.toFixed(2)}s – ${ev.end.toFixed(2)}s <span class="text-lum-muted">(${(ev.duration * 1000).toFixed(0)}ms)</span></div>
+              <div class="text-lum-violet">${ev.freqHz > 0 ? formatFreq(ev.freqHz) + ' · ' : ''}${ev.levelDb.toFixed(1)} dB (SNR ${ev.snrDb >= 0 ? '+' : ''}${ev.snrDb.toFixed(1)})</div>
+            </div>
+          </div>
+        `).join('');
+
+        list.querySelectorAll('.ev-item').forEach(el => {
+          el.onclick = () => {
+            const s = Number(el.dataset.start);
+            const e = Number(el.dataset.end);
+            state.intervalStart = Math.max(0, Number((s - 0.1).toFixed(2)));
+            state.intervalEnd = Math.min(rec.duration, Number((e + 0.1).toFixed(2)));
+            $('intervalStartInput').value = state.intervalStart;
+            $('intervalEndInput').value = state.intervalEnd;
+            switchTab('espectrograma');
+            renderSpectrogramSection();
+          };
+        });
+      }
+
+      // Perception Markers side-by-side table
+      const mkBox = $('perceptionEventsTable');
+      if (!rec.markers || rec.markers.length === 0) {
+        mkBox.innerHTML = `<div class="text-xs text-lum-muted text-center py-3">Sin marcadores de percepción registrados en esta sesión.</div>`;
+      } else {
+        const rmsFloor = median(rec.stft.rmsDb);
+        mkBox.innerHTML = rec.markers.map(mk => {
+          // Check measurable delta within ±1.0 s
+          let maxDelta = 0;
+          const nearbyEvents = rec.events.filter(ev => Math.abs(ev.start - mk.timestamp) <= 1.0);
+          for (let f = 0; f < rec.stft.numFrames; f++) {
+            if (Math.abs(rec.stft.times[f] - mk.timestamp) <= 1.0) {
+              const d = rec.stft.rmsDb[f] - rmsFloor;
+              if (Math.abs(d) > Math.abs(maxDelta)) maxDelta = d;
+            }
+          }
+          const deltaText = nearbyEvents.length > 0
+            ? `${nearbyEvents.length} evento(s) medido(s) en ±1.0s (ΔRMS máx ${maxDelta > 0 ? '+' : ''}${maxDelta.toFixed(1)} dB)`
+            : `Sin eventos sobre umbral en ±1.0s (ΔRMS máx ${maxDelta > 0 ? '+' : ''}${maxDelta.toFixed(1)} dB)`;
+
+          return `
+            <div class="bg-lum-bg border border-lum-violet/40 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div>
+                <div class="font-semibold text-lum-violet">${mk.type} <span class="font-mono text-white ml-1">${mk.timestamp.toFixed(3)} s</span> ${mk.intensity ? `<span class="text-[10px] text-lum-muted">(Int. ${mk.intensity}/5)</span>` : ''}</div>
+                <div class="text-[11px] text-lum-muted">${mk.notes || 'Sin notas'}</div>
+              </div>
+              <div class="text-[11px] font-mono text-lum-teal">${deltaText}</div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // =========================================================================
+    // 11. COMPARISON SECTION (A vs B)
+    // =========================================================================
+    function updateCompareSelectors() {
+      const opts = `<option value="">— Seleccionar —</option>` +
+        state.recordings.map(r => `<option value="${r.id}">${r.name} (${r.duration.toFixed(1)}s)</option>`).join('');
+      $('selectSlotA').innerHTML = opts;
+      $('selectSlotB').innerHTML = opts;
+
+      if (!state.compareAId && state.recordings.length >= 1) state.compareAId = state.recordings[0].id;
+      if (!state.compareBId && state.recordings.length >= 2) state.compareBId = state.recordings[1].id;
+
+      if (state.compareAId) $('selectSlotA').value = state.compareAId;
+      if (state.compareBId) $('selectSlotB').value = state.compareBId;
+    }
+
+    function autoAlignCompare() {
+      const recA = state.recordings.find(r => r.id === state.compareAId);
+      const recB = state.recordings.find(r => r.id === state.compareBId);
+      if (!recA || !recB) {
+        showToast('Selecciona ambas grabaciones A y B primero.', 'warn');
+        return;
+      }
+      // Cross-correlation of RMS envelopes
+      const envA = recA.stft.rmsDb;
+      const envB = recB.stft.rmsDb;
+      const dtA = recA.stft.numFrames > 1 ? recA.stft.times[1] - recA.stft.times[0] : 0.05;
+      const maxLag = Math.min(40, Math.floor(Math.min(envA.length, envB.length) / 2));
+      let bestLag = 0;
+      let bestScore = -Infinity;
+
+      for (let lag = -maxLag; lag <= maxLag; lag++) {
+        let sum = 0, count = 0;
+        for (let i = 0; i < envA.length; i++) {
+          const j = i + lag;
+          if (j >= 0 && j < envB.length) {
+            sum += envA[i] * envB[j];
+            count++;
+          }
+        }
+        const score = count > 0 ? sum / count : -Infinity;
+        if (score > bestScore) {
+          bestScore = score;
+          bestLag = lag;
+        }
+      }
+      const offsetMs = Math.max(-2000, Math.min(2000, Math.round(bestLag * dtA * 1000)));
+      state.compareOffsetMs = offsetMs;
+      $('compareOffsetSlider').value = offsetMs;
+      $('compareOffsetVal').textContent = `${offsetMs} ms`;
+      renderComparison();
+      showToast(`Alineación estimada: ${offsetMs} ms.`, 'info');
+    }
+
+    function renderComparison() {
+      const recA = state.recordings.find(r => r.id === state.compareAId);
+      const recB = state.recordings.find(r => r.id === state.compareBId);
+      if (!recA || !recB) {
+        $('compareEmptyState').classList.remove('hidden');
+        $('compareResults').classList.add('hidden');
+        return;
+      }
+      $('compareEmptyState').classList.add('hidden');
+      $('compareResults').classList.remove('hidden');
+
+      // 1. Overlaid Average Spectrum + Difference (B - A)
+      const canvas = $('compareSpectrumCanvas');
+      const { ctx, w, h } = setupHiDPICanvas(canvas);
+      const padL = 44, padR = 16, padT = 14, padB = 24;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      ctx.fillStyle = '#040711';
+      ctx.fillRect(0, 0, w, h);
+
+      const maxNyq = Math.min(recA.nyquist, recB.nyquist);
+      const minDb = -110, maxDb = 0;
+
+      // Grid
+      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '10px JetBrains Mono, monospace';
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + (i / 4) * plotH;
+        const db = maxDb - (i / 4) * (maxDb - minDb);
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+        ctx.textAlign = 'right'; ctx.fillText(`${Math.round(db)}`, padL - 5, y + 3);
+      }
+      for (let i = 0; i <= 4; i++) {
+        const x = padL + (i / 4) * plotW;
+        const f = (i / 4) * maxNyq;
+        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
+        ctx.textAlign = 'center'; ctx.fillText(`${(f / 1000).toFixed(1)}k`, x, padT + plotH + 14);
+      }
+
+      const drawSpecLine = (spec, sampleRate, fftSize, color) => {
+        const binHz = sampleRate / fftSize;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        for (let px = 0; px < plotW; px++) {
+          const f = (px / plotW) * maxNyq;
+          const b = Math.min(spec.length - 1, Math.round(f / binHz));
+          const y = padT + ((maxDb - Math.max(minDb, Math.min(maxDb, spec[b]))) / (maxDb - minDb)) * plotH;
+          if (px === 0) ctx.moveTo(padL + px, y);
+          else ctx.lineTo(padL + px, y);
+        }
+        ctx.stroke();
+      };
+
+      drawSpecLine(recA.stft.avgSpectrum, recA.sampleRate, recA.stft.fftSize, '#2DD4BF');
+      drawSpecLine(recB.stft.avgSpectrum, recB.sampleRate, recB.stft.fftSize, '#A78BFA');
+
+      // Difference B - A centered at -55 dB visual midline
+      ctx.strokeStyle = '#FBBF24';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      const binHzA = recA.sampleRate / recA.stft.fftSize;
+      const binHzB = recB.sampleRate / recB.stft.fftSize;
+      for (let px = 0; px < plotW; px++) {
+        const f = (px / plotW) * maxNyq;
+        const bA = Math.min(recA.stft.avgSpectrum.length - 1, Math.round(f / binHzA));
+        const bB = Math.min(recB.stft.avgSpectrum.length - 1, Math.round(f / binHzB));
+        const diff = recB.stft.avgSpectrum[bB] - recA.stft.avgSpectrum[bA];
+        const y = padT + plotH * 0.5 - (diff / 60) * plotH;
+        const cy = Math.max(padT, Math.min(padT + plotH, y));
+        if (px === 0) ctx.moveTo(padL + px, cy);
+        else ctx.lineTo(padL + px, cy);
+      }
+      ctx.stroke();
+
+      // 2. Stacked Spectrograms A & B
+      const commonDur = Math.max(recA.duration, recB.duration);
+      const offSec = state.compareOffsetMs / 1000;
+      renderSpectrogramCanvas($('compareSpecACanvas'), recA, {
+        bounds: { tMin: 0, tMax: commonDur, fMin: 0, fMax: maxNyq },
+        freqScale: 'linear', minDb: state.minDb, maxDb: state.maxDb, showMarkers: true
+      });
+      renderSpectrogramCanvas($('compareSpecBCanvas'), recB, {
+        bounds: { tMin: offSec, tMax: offSec + commonDur, fMin: 0, fMax: maxNyq },
+        freqScale: 'linear', minDb: state.minDb, maxDb: state.maxDb, showMarkers: true
+      });
+
+      // 3. Per-Band Comparison Table
+      const tbody = $('compareBandTableBody');
+      tbody.innerHTML = BANDS_DEF.map((bd, i) => {
+        const bA = recA.bands[i];
+        const bB = recB.bands[i];
+        if (!bA.available || !bB.available) {
+          return `<tr>
+            <td class="py-2 pr-2 text-lum-muted">${bd.label}</td>
+            <td class="py-2 pr-2 text-lum-muted">—</td>
+            <td class="py-2 pr-2 text-lum-muted">—</td>
+            <td class="py-2 pr-2 text-lum-muted">—</td>
+            <td class="py-2 text-lum-rose">No disponible (Nyquist)</td>
+          </tr>`;
+        }
+        const delta = bB.meanDb - bA.meanDb;
+        const deltaCls = delta > 2 ? 'text-lum-violet' : (delta < -2 ? 'text-lum-teal' : 'text-white');
+        return `<tr>
+          <td class="py-2 pr-2 text-white">${bd.label}</td>
+          <td class="py-2 pr-2 text-lum-teal">${bA.meanDb.toFixed(1)}</td>
+          <td class="py-2 pr-2 text-lum-violet">${bB.meanDb.toFixed(1)}</td>
+          <td class="py-2 pr-2 font-semibold ${deltaCls}">${delta > 0 ? '+' : ''}${delta.toFixed(1)} dB</td>
+          <td class="py-2 text-lum-muted">${bA.partial || bB.partial ? 'Parcial' : 'OK'}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 12. SCIENTIFIC EXPORT SECTION
+    // =========================================================================
+    function buildSessionMetadata(rec) {
+      return {
+        app: 'LUM Acoustic Lab',
+        exportedAt: new Date().toISOString(),
+        userAgent: navigator.userAgent,
+        recording: {
+          name: rec.name,
+          createdAt: rec.createdAt,
+          durationSeconds: Number(rec.duration.toFixed(4)),
+          sampleRateHz: rec.sampleRate,
+          nyquistHz: rec.nyquist,
+          clippingDetected: rec.clipping,
+          appliedTrackSettings: rec.trackSettings
+        },
+        analysis: {
+          fftSize: rec.stft.fftSize,
+          hopSize: rec.stft.hopSize,
+          hopAdaptedForMemory: rec.stft.hopAdapted,
+          numFrames: rec.stft.numFrames,
+          snrThresholdDb: state.snrThreshold,
+          silenceThresholdDbfs: state.silenceThreshold,
+          minDurationMs: state.minDurationMs
+        },
+        bands: rec.bands.map(b => ({
+          band: b.label,
+          available: b.available,
+          partial: b.partial,
+          medianNoiseFloorDb: b.medianDb !== null ? Number(b.medianDb.toFixed(2)) : null,
+          meanEnergyDb: b.meanDb !== null ? Number(b.meanDb.toFixed(2)) : null,
+          peakDb: b.peakDb !== null ? Number(b.peakDb.toFixed(2)) : null,
+          stdDb: b.stdDb !== null ? Number(b.stdDb.toFixed(2)) : null,
+          classification: b.classification
+        })),
+        detectedEventsCount: rec.events.length,
+        perceptionMarkersCount: rec.markers.length,
+        events: rec.events,
+        perceptionMarkers: rec.markers
+      };
+    }
+
+    function renderExportSummary() {
+      const rec = getActiveRec();
+      if (!rec) {
+        $('exportMetadataPreview').textContent = 'Sin sesión activa. Graba o importa un audio primero.';
+        return;
+      }
+      const meta = buildSessionMetadata(rec);
+      $('exportMetadataPreview').textContent = JSON.stringify({
+        recording: meta.recording,
+        analysis: meta.analysis,
+        detectedEventsCount: meta.detectedEventsCount,
+        perceptionMarkersCount: meta.perceptionMarkersCount
+      }, null, 2);
+    }
+
+    function exportWAV() {
+      const rec = getActiveRec();
+      if (!rec) return showToast('No hay audio activo para exportar.', 'warn');
+      const blob = encodeWAV(rec.pcm, rec.sampleRate);
+      triggerDownload(blob, `LUM_${rec.id}.wav`);
+      showToast('Descargando WAV PCM 16-bit.', 'info');
+    }
+
+    function exportEventsCSV() {
+      const rec = getActiveRec();
+      if (!rec) return showToast('No hay audio activo para exportar.', 'warn');
+      const header = 'type,start_s,end_s,duration_s,freq_hz,level_db,snr_db,band,note\n';
+      const rows = rec.events.map(e =>
+        `"${e.type}",${e.start.toFixed(4)},${e.end.toFixed(4)},${e.duration.toFixed(4)},${e.freqHz.toFixed(2)},${e.levelDb.toFixed(2)},${e.snrDb.toFixed(2)},"${e.band}","${(e.note || '').replace(/"/g, '""')}"`
+      ).join('\n');
+      triggerDownload(new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8' }), `LUM_eventos_${rec.id}.csv`);
+      showToast('CSV de eventos descargado.', 'info');
+    }
+
+    function exportMarkersCSV() {
+      const rec = getActiveRec();
+      if (!rec) return showToast('No hay audio activo para exportar.', 'warn');
+      const header = 'timestamp_s,perception_type,subjective_intensity,notes\n';
+      const rows = (rec.markers || []).map(m =>
+        `${m.timestamp.toFixed(4)},"${m.type}",${m.intensity ?? ''},"${(m.notes || '').replace(/"/g, '""')}"`
+      ).join('\n');
+      triggerDownload(new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8' }), `LUM_marcadores_${rec.id}.csv`);
+      showToast('CSV de marcadores descargado.', 'info');
+    }
+
+    function exportSpectrogramPNG() {
+      const rec = getActiveRec();
+      if (!rec) return showToast('No hay audio activo para exportar.', 'warn');
+      // Create high-res annotated canvas
+      const out = document.createElement('canvas');
+      out.width = 1400;
+      out.height = 760;
+      const ctx = out.getContext('2d');
+      ctx.fillStyle = '#060A17';
+      ctx.fillRect(0, 0, out.width, out.height);
+
+      // Title header
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 20px Inter, sans-serif';
+      ctx.fillText(`LUM Acoustic Lab — ${rec.name}`, 28, 36);
+      ctx.fillStyle = '#2DD4BF';
+      ctx.font = '13px JetBrains Mono, monospace';
+      ctx.fillText(`SR: ${rec.sampleRate} Hz | Nyquist: ${(rec.nyquist / 1000).toFixed(2)} kHz | FFT: ${rec.stft.fftSize} | Escala: ${state.freqScale} | Duración: ${rec.duration.toFixed(2)}s`, 28, 58);
+
+      // Render spectrogram onto a temporary DOM-like canvas
+      const specC = document.createElement('canvas');
+      specC.style.width = '1344px';
+      specC.style.height = '650px';
+      specC.width = 1344;
+      specC.height = 650;
+      // Temporarily override getBoundingClientRect for crisp render
+      specC.getBoundingClientRect = () => ({ width: 1344, height: 650 });
+      renderSpectrogramCanvas(specC, rec, {
+        bounds: getVisibleSpecBounds(rec),
+        freqScale: state.freqScale,
+        minDb: state.minDb,
+        maxDb: state.maxDb,
+        showMarkers: state.showMarkers
+      });
+      ctx.drawImage(specC, 28, 76);
+
+      out.toBlob(blob => {
+        if (blob) {
+          triggerDownload(blob, `LUM_espectrograma_${rec.id}.png`);
+          showToast('PNG del espectrograma descargado.', 'info');
+        }
+      }, 'image/png');
+    }
+
+    function exportJSON() {
+      const rec = getActiveRec();
+      if (!rec) return showToast('No hay audio activo para exportar.', 'warn');
+      const meta = buildSessionMetadata(rec);
+      triggerDownload(new Blob([JSON.stringify(meta, null, 2)], { type: 'application/json' }), `LUM_sesion_${rec.id}.json`);
+      showToast('JSON científico descargado.', 'info');
+    }
+
+    // =========================================================================
+    // 13. NAVIGATION & EVENT LISTENERS
+    // =========================================================================
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll('.tab-section').forEach(sec => {
+        sec.classList.toggle('hidden', sec.id !== `sec-${tabName}`);
+      });
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.classList.toggle('text-lum-teal', active);
+        btn.classList.toggle('text-lum-muted', !active);
+      });
+      if (tabName === 'espectrograma') renderSpectrogramSection();
+      if (tabName === 'eventos') renderEventsSection();
+      if (tabName === 'comparar') renderComparison();
+      if (tabName === 'exportar') renderExportSummary();
+    }
+
+    function bindEvents() {
+      // Bottom Nav
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Session selector
+      $('activeRecordingSelect').addEventListener('change', (e) => setActiveRecording(e.target.value));
+
+      // Section 1: Capture & Import
+      $('btnRecord').addEventListener('click', startRecording);
+      $('btnPause').addEventListener('click', togglePauseRecording);
+      $('btnStop').addEventListener('click', stopRecording);
+      $('btnDownloadWavQuick').addEventListener('click', exportWAV);
+      $('btnPlayPause').addEventListener('click', togglePlayback);
+      $('playbackSlider').addEventListener('input', () => {
+        if (state.isPlaying) {
+          stopPlayback();
+          togglePlayback();
+        } else {
+          const rec = getActiveRec();
+          if (rec) $('playbackTimeText').textContent = `${Number($('playbackSlider').value).toFixed(2)}s / ${rec.duration.toFixed(2)}s`;
+        }
+      });
+      $('fileImportInput').addEventListener('change', (e) => {
+        handleFileImport(e.target.files[0]);
+        e.target.value = '';
+      });
+
+      // Perception Drawer
+      $('btnPerception').addEventListener('click', openPerceptionDrawer);
+      $('btnCloseDrawer').addEventListener('click', closePerceptionDrawer);
+      $('btnSaveMarker').addEventListener('click', savePerceptionMarker);
+      document.querySelectorAll('.ptype-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.pendingMarkerType = btn.dataset.type;
+          document.querySelectorAll('.ptype-btn').forEach(b => {
+            const sel = b === btn;
+            b.className = sel
+              ? 'ptype-btn py-2 px-2 rounded-xl bg-lum-violet/25 border border-lum-violet text-white font-medium'
+              : 'ptype-btn py-2 px-2 rounded-xl bg-lum-bg border border-lum-border text-lum-muted';
+          });
+        });
+      });
+      $('subjIntSlider').addEventListener('input', (e) => {
+        const v = Number(e.target.value);
+        $('subjIntVal').textContent = v === 0 ? 'No especificada' : `${v} / 5`;
+      });
+
+      // Section 2: Spectrogram Controls
+      $('fftSizeSelect').addEventListener('change', (e) => {
+        state.fftSize = Number(e.target.value);
+        const rec = getActiveRec();
+        if (rec) {
+          rec.stft = computeSTFT(rec.pcm, rec.sampleRate, state.fftSize);
+          rec.bands = analyzeBands(rec.stft, rec.clipping);
+          rec.events = detectEvents(rec);
+          renderSpectrogramSection();
+          renderEventsSection();
+          renderExportSummary();
+        }
+      });
+      $('freqScaleSelect').addEventListener('change', (e) => {
+        state.freqScale = e.target.value;
+        renderSpectrogramCanvas();
+      });
+      $('minDbSlider').addEventListener('input', (e) => {
+        state.minDb = Number(e.target.value);
+        $('minDbVal').textContent = state.minDb;
+        renderSpectrogramCanvas();
+      });
+      $('maxDbSlider').addEventListener('input', (e) => {
+        state.maxDb = Number(e.target.value);
+        $('maxDbVal').textContent = state.maxDb;
+        renderSpectrogramCanvas();
+      });
+      $('toggleMarkersOverlay').addEventListener('change', (e) => {
+        state.showMarkers = e.target.checked;
+        renderSpectrogramCanvas();
+      });
+      $('toggleEventsOverlay').addEventListener('change', (e) => {
+        state.showEvents = e.target.checked;
+        renderSpectrogramCanvas();
+      });
+      $('zoomTimeSlider').addEventListener('input', (e) => {
+        state.zoomTime = Number(e.target.value);
+        $('zoomTimeLabel').textContent = `${state.zoomTime.toFixed(1)}x`;
+        renderSpectrogramCanvas();
+      });
+      $('panTimeSlider').addEventListener('input', (e) => {
+        state.panTime = Number(e.target.value);
+        $('panTimeLabel').textContent = `${state.panTime}%`;
+        renderSpectrogramCanvas();
+      });
+      $('zoomFreqSlider').addEventListener('input', (e) => {
+        state.zoomFreq = Number(e.target.value);
+        $('zoomFreqLabel').textContent = `${state.zoomFreq.toFixed(1)}x`;
+        renderSpectrogramCanvas();
+      });
+      $('panFreqSlider').addEventListener('input', (e) => {
+        state.panFreq = Number(e.target.value);
+        $('panFreqLabel').textContent = `${state.panFreq}%`;
+        renderSpectrogramCanvas();
+      });
+
+      const specCanvas = $('spectrogramCanvas');
+      specCanvas.addEventListener('mousedown', handleSpecPointer);
+      specCanvas.addEventListener('mousemove', (e) => { if (e.buttons === 1) handleSpecPointer(e); });
+      specCanvas.addEventListener('touchstart', (e) => { e.preventDefault(); handleSpecPointer(e); }, { passive: false });
+      specCanvas.addEventListener('touchmove', (e) => { e.preventDefault(); handleSpecPointer(e); }, { passive: false });
+
+      $('intervalStartInput').addEventListener('change', (e) => {
+        state.intervalStart = Math.max(0, Number(e.target.value) || 0);
+        renderSpectrogramCanvas();
+        renderSpectralPeaksTable();
+      });
+      $('intervalEndInput').addEventListener('change', (e) => {
+        const rec = getActiveRec();
+        state.intervalEnd = Math.min(rec ? rec.duration : 0, Number(e.target.value) || 0);
+        renderSpectrogramCanvas();
+        renderSpectralPeaksTable();
+      });
+      $('btnResetInterval').addEventListener('click', () => {
+        const rec = getActiveRec();
+        if (!rec) return;
+        state.intervalStart = 0;
+        state.intervalEnd = Number(rec.duration.toFixed(2));
+        $('intervalStartInput').value = 0;
+        $('intervalEndInput').value = state.intervalEnd;
+        renderSpectrogramCanvas();
+        renderSpectralPeaksTable();
+      });
+
+      // Section 3: Events Controls
+      $('snrThreshSlider').addEventListener('input', (e) => {
+        state.snrThreshold = Number(e.target.value);
+        $('snrThreshVal').textContent = `${state.snrThreshold} dB`;
+      });
+      $('silenceThreshSlider').addEventListener('input', (e) => {
+        state.silenceThreshold = Number(e.target.value);
+        $('silenceThreshVal').textContent = `${state.silenceThreshold} dBFS`;
+      });
+      $('minDurSlider').addEventListener('input', (e) => {
+        state.minDurationMs = Number(e.target.value);
+        $('minDurVal').textContent = `${state.minDurationMs} ms`;
+      });
+      $('btnReanalyzeEvents').addEventListener('click', () => {
+        const rec = getActiveRec();
+        if (!rec) return;
+        rec.events = detectEvents(rec);
+        renderEventsSection();
+        renderSpectrogramCanvas();
+        renderExportSummary();
+        showToast(`Re-análisis completado: ${rec.events.length} eventos.`, 'info');
+      });
+
+      // Section 4: Compare Controls
+      $('selectSlotA').addEventListener('change', (e) => { state.compareAId = e.target.value; renderComparison(); });
+      $('selectSlotB').addEventListener('change', (e) => { state.compareBId = e.target.value; renderComparison(); });
+      $('importSlotA').addEventListener('change', (e) => { handleFileImport(e.target.files[0], 'A'); e.target.value = ''; });
+      $('importSlotB').addEventListener('change', (e) => { handleFileImport(e.target.files[0], 'B'); e.target.value = ''; });
+      $('compareOffsetSlider').addEventListener('input', (e) => {
+        state.compareOffsetMs = Number(e.target.value);
+        $('compareOffsetVal').textContent = `${state.compareOffsetMs} ms`;
+        renderComparison();
+      });
+      $('btnAutoAlign').addEventListener('click', autoAlignCompare);
+
+      // Section 5: Export Controls
+      $('expWavBtn').addEventListener('click', exportWAV);
+      $('expEventsCsvBtn').addEventListener('click', exportEventsCSV);
+      $('expMarkersCsvBtn').addEventListener('click', exportMarkersCSV);
+      $('expPngBtn').addEventListener('click', exportSpectrogramPNG);
+      $('expJsonBtn').addEventListener('click', exportJSON);
+
+      // Responsive Canvas Redraw on Resize
+      window.addEventListener('resize', () => {
+        if (state.activeTab === 'espectrograma') renderSpectrogramCanvas();
+        if (state.activeTab === 'comparar') renderComparison();
+        if (state.activeTab === 'grabar') {
+          const rec = getActiveRec();
+          if (rec && !state.isRecording) drawLiveWaveform(rec.pcm);
+        }
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      bindEvents();
+      drawLiveWaveform(null);
+    });
+  })();
+  </script>
+</body>
+</html>
